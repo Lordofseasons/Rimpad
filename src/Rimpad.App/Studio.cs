@@ -49,8 +49,8 @@ partial class Probe {
     }
     void BuildStudio(){
         using(var logo=typeof(Probe).Assembly.GetManifestResourceStream("Rimpad.ico")){
-            var bmp=new System.Windows.Media.Imaging.BitmapImage();
-            bmp.BeginInit();bmp.StreamSource=logo;bmp.CacheOption=System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;bmp.EndInit();bmp.Freeze();Icon=bmp;
+            var images=new System.Windows.Media.Imaging.IconBitmapDecoder(logo,System.Windows.Media.Imaging.BitmapCreateOptions.PreservePixelFormat,System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+            Icon=images.Frames.OrderByDescending(frame=>frame.PixelWidth).First();
         }
         Title="Rimpad  •  Settings";Width=Math.Min(960,SystemParameters.WorkArea.Width*.96);Height=Math.Min(820,SystemParameters.WorkArea.Height*.94);
         MinWidth=660;MinHeight=490;WindowStartupLocation=WindowStartupLocation.CenterScreen;
@@ -60,7 +60,7 @@ partial class Probe {
         var side=new StackPanel{Width=176,Margin=new Thickness(14,18,8,0)};
         DockPanel.SetDock(side,Dock.Left);root.Children.Add(side);
         side.Children.Add(Label(" R I M P A D",23,Mint));
-        side.Children.Add(Label("  TOUCHPAD    /    07",11,Quiet));
+        side.Children.Add(Label("  TOUCHPAD    /    08",11,Quiet));
         side.Children.Add(nav);nav.Margin=new Thickness(0,22,0,12);
         foreach(var name in new[]{"Pad","Gestures","General","Diagnostics","About"}){
             int i=nav.Children.Count;var btn=ActionButton(name,()=>Switch(i));btn.HorizontalContentAlignment=HorizontalAlignment.Left;nav.Children.Add(btn);
@@ -77,7 +77,7 @@ partial class Probe {
         replay=ActionButton("Replay",Replay);clear=ActionButton("Delete sample",Clear);
         foreach(var v in new UIElement[]{Header("Diagnostics",28),Label("Optional raw samples stay in memory. Replay never runs actions.",14,Quiet),Row(record,replay,clear),trialInfo,status,position,stats,info,details})toolsPage.Children.Add(v);
         aboutPage.Children.Add(Header("Rimpad",30));
-        aboutPage.Children.Add(Box(Header("Version 0.8.0-preview.1  •  Windows x64",17),Label("Preview build   /   .NET 10 Desktop\nSettings are stored locally in %AppData%\\Rimpad. No telemetry or network access.",14,Quiet)));
+        aboutPage.Children.Add(Box(Header("Version 0.8.0-preview.2  •  Windows x64",17),Label("Preview build   /   .NET 10 Desktop\nSettings are stored locally in %AppData%\\Rimpad. No telemetry or network access.",14,Quiet)));
         aboutPage.Children.Add(Header("Getting started"));
         aboutPage.Children.Add(Guide());
         edge.ValueChanged+=(_,_)=>{draft.Edge=edge.Value;edgeLabel.Text=$"Edge width   {edge.Value:P0}    ";Change();};
@@ -91,7 +91,7 @@ partial class Probe {
     }
     UIElement Guide()=>Box(Header("Hold, slide, lift",17),Label("Slide once and lift to check your pad, then choose Enable. Hold the activation key before touching. Lift your finger first, then release the key. For Copilot, leave Windows mapped to Right Control.",14,Brushes.White),
         Label("All mice, clicks and scrolling freeze during a hold. Esc or the emergency shortcut pauses Rimpad. Release the key to restore mouse control. Windows gestures can still trigger.",13,Quiet),
-        Label("Close to keep Rimpad in the tray. Use Quit to exit. Start with Windows is optional and always starts paused.",13,Quiet));
+        Label("Close to keep Rimpad in the tray. Use Quit to exit. To start enabled in the tray, slide and lift once, turn on Start with Windows in General, then Apply.",13,Quiet));
     void LoadDraft(){
         loading=true;EndPractice();capturing=false;
         draft=Preferences.Clone(saved);
@@ -103,15 +103,15 @@ partial class Probe {
         toggle.Content=live?"Pause":"Enable";
         toggle.IsEnabled=live || watching && running && eligible && pads.Count==1 && !recording && !practicing && !capturing && !dirty && !store.Locked;
         mode.Text=live?"●  Enabled":"○  Paused";
-        health.Text=!running?"Connect your pad":pads.Count!=1?"Requires one compatible pad":!watching?"Session alerts unavailable":!eligible?"Slide one finger and lift":live?"Hold "+KeyName(saved.Key)+" • Esc to pause":trial?.Done==true?trial.Status.Split('|')[0].Trim():"Touchpad ready";
+        health.Text=!running?"Connect your pad":pads.Count!=1?"Requires one compatible pad":!watching?"Session alerts unavailable":live?"Hold "+KeyName(saved.Key)+" • Esc to pause":trial?.Done==true?trial.Status.Split('|')[0].Trim():!eligible?"Slide one finger and lift":"Touchpad ready";
         trialInfo.Text=trial?.Status??"Waiting for activation";
         save.IsEnabled=!live && !practicing && !capturing && !store.Locked && (dirty || !saved.Welcomed);
         revert.IsEnabled=!live && dirty;
         ratio.IsEnabled=!live && manual;edge.IsEnabled=emergency.IsEnabled=!live;
         padOptions.IsEnabled=gesturePage.IsEnabled=generalPage.IsEnabled=!live;
         if(pauseItem!=null){
-            pauseItem.Enabled=live;
-            string tip=live?"Rimpad • Enabled":"Rimpad • Paused";
+            pauseItem.Enabled=live || startPending;
+            string tip=startPending?"Rimpad - Starting":live?"Rimpad • Enabled":"Rimpad • Paused";
             if(tray.Text!=tip)tray.Text=tip;
         }
         if(practicing && Environment.TickCount64-practiceStart>15000){EndPractice();practiceStatus.Text="Timed out. Start again.";}
@@ -120,31 +120,42 @@ partial class Probe {
         if(trial!=null && !trial.Done || practicing || capturing)return;
         draft.Validate();draft.Welcomed=true;
         bool update=saved.Startup!=draft.Startup;
+        if(draft.Startup && (update || string.IsNullOrEmpty(draft.StartupPad))){
+            if(!running || !watching || !eligible || pads.Count!=1 || selected==null || selected.Errors!=0){
+                message.Text="Connect one working touchpad, slide and lift once, then Apply.";return;
+            }
+            draft.StartupPad=PadIdentity(selected);
+            update=true;
+        }
+        if(!draft.Startup)draft.StartupPad="";
         if(update)Startup(draft.Startup);
         try{store.Save(draft);}catch{if(update)Startup(saved.Startup);throw;}
         saved=Preferences.Clone(draft);LoadDraft();message.Text="Saved • Ready to enable";
     }
-    static bool OwnStartup(string command,string path)=>!string.IsNullOrEmpty(path) && string.Equals(command,"\""+path+"\"",StringComparison.OrdinalIgnoreCase);
+    static string StartupCommand(string path)=>"\""+path+"\" --startup";
+    static bool OwnStartup(string command,string path)=>!string.IsNullOrEmpty(path) &&
+        (string.Equals(command,StartupCommand(path),StringComparison.OrdinalIgnoreCase) ||
+         string.Equals(command,"\""+path+"\"",StringComparison.OrdinalIgnoreCase));
     static void Startup(bool on){
         using var run=Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run");
 
         var path=Environment.GetEnvironmentVariable("RIMPAD_LAUNCHER");
         if(!on){if(OwnStartup(run.GetValue("Rimpad") as string,path))run.DeleteValue("Rimpad",false);return;}
-        if(!File.Exists(path) || path.Length>255)throw new IOException("Run the packaged EXE from a permanent local folder.");
-        run.SetValue("Rimpad","\""+path+"\"",RegistryValueKind.String);
+        if(!File.Exists(path) || StartupCommand(path).Length>=260)throw new IOException("Run the packaged EXE from a permanent local folder.");
+        run.SetValue("Rimpad",StartupCommand(path),RegistryValueKind.String);
     }
     Forms.NotifyIcon tray;
     Forms.ToolStripMenuItem pauseItem;
-    void Restore(){Show();WindowState=WindowState.Normal;Activate();}
+    void Restore(){startPending=false;Show();WindowState=WindowState.Normal;Activate();}
     void Quit(){quitting=true;Close();}
 
     void MakeTray(){
         try{
             using var stream=typeof(Probe).Assembly.GetManifestResourceStream("Rimpad.ico");
-            using var icon=new System.Drawing.Icon(stream,32,32);
+            using var icon=new System.Drawing.Icon(stream,Forms.SystemInformation.SmallIconSize);
             tray=new Forms.NotifyIcon{Text="Rimpad",Icon=(System.Drawing.Icon)icon.Clone(),ContextMenuStrip=new Forms.ContextMenuStrip()};
             tray.ContextMenuStrip.Items.Add("Settings",null,(_,_)=>Restore());
-            pauseItem=new Forms.ToolStripMenuItem("Pause",null,(_,_)=>trial?.Stop("Paused"));
+            pauseItem=new Forms.ToolStripMenuItem("Pause",null,(_,_)=>{startPending=false;trial?.Stop("Paused");});
             tray.ContextMenuStrip.Items.Add(pauseItem);
             tray.ContextMenuStrip.Items.Add("Quit",null,(_,_)=>Dispatcher.BeginInvoke(new Action(Quit)));
             tray.DoubleClick+=(_,_)=>Restore();tray.Visible=production;

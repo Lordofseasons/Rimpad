@@ -7,6 +7,25 @@ using System.Windows.Media.Imaging;
 partial class Probe {
     internal void VerifyStudio(Action<bool,string> check){
         if(production)throw new InvalidOperationException();
+        check(StartupCommand(@"C:\My Apps\Rimpad.exe")=="\"C:\\My Apps\\Rimpad.exe\" --startup","startup quotes paths with spaces");
+        check(OwnStartup("\"C:\\Apps\\Rimpad.exe\" --startup",@"C:\Apps\Rimpad.exe"),"tray startup command recognized");
+        check(!OwnStartup("\"C:\\Apps\\Rimpad.exe\" --test",@"C:\Apps\Rimpad.exe"),"other launch flags not owned");
+        check(!ShouldRestore(new[]{"--startup"}) && ShouldRestore(Array.Empty<string>()),"duplicate login stays hidden, manual launch restores");
+        var login=new Profile{Welcomed=true,Startup=true,StartupPad="pad"};
+        check(TrustedStartup(login,false,true,1,"pad",false),"verified login can enable");
+        check(!TrustedStartup(login,false,true,1,"other",false),"changed touchpad stays paused");
+        check(!TrustedStartup(login,false,true,1,"pad",true),"unresolved fault prevents automatic enable");
+        check(!TrustedStartup(login,false,true,2,"pad",false) && !TrustedStartup(login,false,true,0,"pad",false),"requires one touchpad");
+        check(!TrustedStartup(login,true,true,1,"pad",false) && !TrustedStartup(login,false,false,1,"pad",false),"locked settings or missing session guard stay paused");
+        login.Startup=false;
+        check(!TrustedStartup(login,false,true,1,"pad",false),"sign-in needs explicit startup consent");
+        login.Startup=true;login.Welcomed=false;
+        check(!TrustedStartup(login,false,true,1,"pad",false),"no auto-enable before onboarding");
+        var hidden=new Probe();
+        bool shown=false;hidden.IsVisibleChanged+=(_,_)=>shown|=hidden.IsVisible;
+        check(hidden.BeginTraySession() && hidden.hwnd!=IntPtr.Zero && hidden.tray!=null && !shown && !hidden.IsVisible,"hidden window has handle and tray without showing");
+        hidden.Quit();
+        check(!shown && hidden.tray==null,"hidden quit disposes tray without flashing");
         check(OwnStartup("\"C:\\Apps\\Rimpad.exe\"",@"c:\apps\rimpad.exe"),"installed startup detected");
         check(!OwnStartup("\"C:\\Old\\Rimpad.exe\"",@"C:\Apps\Rimpad.exe") && !OwnStartup(null,null),"foreign startup preserved");
         foreach(bool light in new[]{true,false}){
@@ -29,6 +48,7 @@ partial class Probe {
             }
             hud.Close();
         }
+        check(Icon.Width>=128,"settings icon uses high resolution source");
         check(Icon!=null,"window icon from embedded resource");
         MakeTray();
         check(tray!=null && tray.ContextMenuStrip.Items.Count==3 && !tray.Visible,"tray icon and menu constructed offscreen");

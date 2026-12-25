@@ -156,6 +156,8 @@ sealed class Freeze {
         thread=new Thread(Run){IsBackground=true,Name="Rimpad input safety"};
     }
     public bool Done=>done;
+    internal bool RequiresManual=>done && reason!=null && reason!="Stopped" && reason!="Paused" &&
+        reason!="Session ending" && !reason.StartsWith("Session changed") && reason!="Devices changed";
     internal static string CheckShortcut(uint code){
         if(!RegisterHotKey(IntPtr.Zero,EscapeId,0x4003,code))return Win.Error().ToString();
         return UnregisterHotKey(IntPtr.Zero,EscapeId)?"OK":"Release failed";

@@ -34,6 +34,7 @@ sealed class Profile {
     public int Key{get;set;}=0;
     public int Emergency{get;set;}=122;
     public bool Startup{get;set;}
+    public string StartupPad{get;set;}="";
     public bool Welcomed{get;set;}
     public Binding[] Buttons{get;set;}=new Binding[]{new(Command.Notes),new(Command.Screenshot),new(Command.Desktop),new(Command.Playback),new(Command.Mute)};
     public List<Pattern> Gestures{get;set;}=new(){

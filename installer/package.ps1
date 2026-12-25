@@ -31,7 +31,7 @@ $common=@('/nologo','/target:winexe','/platform:x64','/win32icon:assets\Rimpad.i
 if($LASTEXITCODE){throw 'uninstaller compile failed'}
 $zip="$dir.zip"
 [IO.Compression.ZipFile]::CreateFromDirectory($dir,$zip,[IO.Compression.CompressionLevel]::Optimal,$false)
-$name="Rimpad-0.8.0-preview.1-win-x64-Setup.exe"
+$name="Rimpad-0.8.0-preview.2-win-x64-Setup.exe"
 & $csc @common "/resource:$zip,payload" "/out:outputs\$name" installer\Setup.cs
 if($LASTEXITCODE){throw 'setup compile failed'}
 $env:TEMP=$env:TMP="$PWD\work"

@@ -1,0 +1,8 @@
+# Preview 2 build decisions
+
+- Windows sign-in uses a quoted HKCU Run command with --startup. Manual launch shows Settings. The launcher only forwards known switches. Legacy entries remain removable. Setup preserves the profile and requires the old installation to be removed first.
+- The WPF sign-in path uses WindowInteropHelper.EnsureHandle and Application.Run() with the Settings window hidden. A new login request does not restore an existing window. The normal launch still opens it.
+- Startup requires an explicit opt-in on a validated pad. Store a fingerprint of its reported capabilities, without recording touch data. Check the device, session and profile before starting the normal Freeze path. Keep the fresh-contact requirement. An unresolved emergency or hook failure pauses automatic activation until manual Enable. The login path does not retry hook failures.
+- The same original logo is compiled at 15 Windows icon sizes. The executable, window and notification area use the larger mark. See installer/compile-icon.ps1 for optional regeneration. Windows controls the available icon slot.
+- Reproduction follows BUILD.md. 267 checks passed locally, including a hidden WPF session without production interception and a simulated sign-in decision matrix. The temporary setup and removal checks passed. Live session registration and shortcut probes were restricted. The tester confirmed silent, enabled startup and the larger Task Manager icon on the original laptop.
+- API references include https://learn.microsoft.com/dotnet/api/system.windows.interop.windowinterophelper.ensurehandle and https://learn.microsoft.com/windows/win32/setupapi/run-and-runonce-registry-keys.

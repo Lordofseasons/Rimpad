@@ -4,7 +4,7 @@
 
 Hold a key to turn your Windows Precision Touchpad into a control panel. Slide along an edge to adjust volume, brightness or playback. Tap the top strip to run shortcuts, or draw a gesture in the middle.
 
-**Windows 11 x64 | Preview 0.8.0-preview.1 | .NET 10 Desktop included**
+**Windows 11 x64 | Preview 0.8.0-preview.2 | .NET 10 Desktop included**
 
 <p align="center">
   <img src="docs/images/volume.png" width="232" alt="Windows-style volume control at 62">
@@ -19,10 +19,14 @@ This 12-second simulation uses the Rimpad touchpad map and overlay with a Copilo
 
 ## Run Rimpad
 
-1. Quit any earlier copy from the tray. If using a portable version with startup enabled, turn off startup there first. Run **Rimpad-0.8.0-preview.1-win-x64-Setup.exe** from the preview package. This unsigned installer can trigger SmartScreen or antivirus warnings. Keep protections enabled. Verify the source and checksum before proceeding.
-2. Install for your own account, then open **Rimpad** from Start. Rimpad starts paused. On the tested keyboard, Windows maps the Copilot key to **Right Control**. If your keyboard differs, choose an available activation key in **General**.
+1. Quit the previous version from the tray and uninstall it from Installed apps. Your settings are retained. If using a portable version with startup enabled, turn off startup there first. Run **Rimpad-0.8.0-preview.2-win-x64-Setup.exe** from the preview package. This unsigned installer can trigger SmartScreen or antivirus warnings. Keep protections enabled. Verify the source and checksum before proceeding.
+2. Install for your own account, then open **Rimpad** from Start. Manual launches open Settings paused. On the tested keyboard, Windows maps the Copilot key to **Right Control**. If your keyboard differs, choose an available activation key in **General**.
 3. Select **Apply**, slide one finger and lift it, then select **Enable**.
 4. Hold your activation key **before** touching the pad. Lift your finger to finish a gesture. Release the key to regain pointer control.
+
+### Start enabled in the system tray
+
+While paused, slide one finger on your pad and lift it. Open **General**, select **Start with Windows in the tray and enable gestures**, then **Apply**. Windows sign-in starts Rimpad without opening Settings. A fresh normal touch and lift clears the contact guard. Double-click the tray icon to reopen Settings. An emergency stop, failed safety check or different pad can leave Rimpad paused. Check Diagnostics and enable manually after resolving the issue.
 
 > [!IMPORTANT]
 > During activation, Rimpad suppresses physical mouse movement, clicks and scrolling, including external mice. There is no hold timeout. **Esc** or **Ctrl+Alt+F11** pauses Rimpad by default. Test the emergency shortcut first. Some native Windows gestures can still trigger.
@@ -55,7 +59,7 @@ Pause before editing. On **Pad**, adjust edge width, sensitivity and the five bu
 
 </details>
 
-Closing settings leaves Rimpad in the system tray. Use **Pause**, **Settings** or **Quit** there. Startup at sign-in is optional and starts paused. To uninstall, quit from the tray and use **Settings > Apps > Installed apps > Rimpad > Uninstall**. This preserves settings and training examples. Uninstall before installing a newer preview.
+Closing settings leaves Rimpad in the system tray. Use **Pause**, **Settings** or **Quit** there. Optional sign-in starts in the tray with gestures enabled when safety checks pass. To uninstall, quit from the tray and use **Settings > Apps > Installed apps > Rimpad > Uninstall**. This preserves settings and training examples. Uninstall before installing a newer preview.
 
 ## Compatibility and privacy
 

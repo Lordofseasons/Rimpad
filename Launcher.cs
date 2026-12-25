@@ -4,7 +4,9 @@ using System.Reflection;
 using System.Diagnostics;
 using System.Windows.Forms;
 
-[assembly: AssemblyVersion("0.8.0.1")]
+[assembly: AssemblyVersion("0.8.0.2")]
+[assembly: AssemblyTitle("Rimpad")]
+[assembly: AssemblyDescription("Rimpad touchpad controls")]
 [assembly: AssemblyProduct("Rimpad")]
 class Launcher {
  [STAThread] static int Main(string[] args) {
@@ -14,7 +16,7 @@ class Launcher {
    foreach(string name in new[]{"System.CodeDom.dll","System.Management.dll","RimpadNative.dll","RimpadProbe.dll","RimpadProbe.runtimeconfig.json"})
     using(Stream input=Assembly.GetExecutingAssembly().GetManifestResourceStream(name))
     using(Stream output=File.Open(Path.Combine(folder,name),FileMode.CreateNew)) input.CopyTo(output);
-   string mode=args.Length==1 && args[0]=="--test" ? " --test" : "";
+   string mode=args.Length==1 && args[0]=="--test" ? " --test" : args.Length==1 && args[0]=="--startup" ? " --startup" : "";
    string host=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,@"runtime\dotnet.exe");
    var launch=new ProcessStartInfo(host,"\""+Path.Combine(folder,"RimpadProbe.dll")+"\""+mode){UseShellExecute=false,CreateNoWindow=true};
    launch.EnvironmentVariables["RIMPAD_LAUNCHER"]=Assembly.GetExecutingAssembly().Location;

@@ -83,7 +83,7 @@ partial class Probe {
         keyOptions.Children.Add(Box(Header("Activation key",17),Row(capture,ActionButton("Use Copilot",()=>{capturing=false;draft.Key=0;GeneralSettings();Change();})),
             Label("Choose F6–F8, F13–F22 or F24 without modifiers. Esc cancels. The selected key is reserved while enabled.",13,Quiet)));
         keyOptions.Children.Add(Box(Header("Playback and startup",17),Range("Seconds per seek step",1,60,1,draft.Seek,x=>draft.Seek=(int)x,"0"),
-            Check("Start Rimpad with Windows (paused)",draft.Startup,on=>{draft.Startup=on;Change();})));
+            Check("Start with Windows in the tray and enable gestures",draft.Startup,on=>{draft.Startup=on;Change();})));
         keyOptions.Children.Add(ActionButton("Reset to defaults",()=>{
             if(MessageBox.Show(this,"Remove custom gestures and reset all settings on Apply?","Reset Rimpad",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
             var keep=saved;saved=new();LoadDraft();saved=keep;Change();

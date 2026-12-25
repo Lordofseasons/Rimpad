@@ -38,10 +38,10 @@ partial class Probe:Window {
     void Toggle(){
         if(trial!=null && !trial.Done){trial.Stop();return;}
         if(!running || !eligible || pads.Count!=1 || !watching)return;
-        indicator??=new Indicator();
-        indicator.Clear();
-        if(practicing || capturing || dirty || store.Locked)return; indicator.Configure(saved); trial=new Freeze((uint)saved.Emergency,PostCheck,lifted,saved.Config(aspectValue),saved);
-        trial.Start();
+        if(practicing || capturing || dirty || store.Locked || recording)return;
+        startPending=false;
+        if(production && System.IO.File.Exists(FaultFile))System.IO.File.Delete(FaultFile);
+        StartControls();
     }
     bool running,recording,manual;
     int bytes,failures;
@@ -91,7 +91,7 @@ partial class Probe:Window {
         summary=report.ToString();Resize();
     }
     public void Stop(){
-        EndPractice();trial?.Close();indicator?.Clear();lifted=false;
+        startPending=false;EndPractice();trial?.Close();indicator?.Clear();lifted=false;
         if(running && !Win.Register(IntPtr.Zero)){error=Win.Error().Message;info.Text="Could not unregister. Close the app. "+error;}
         EndRecording();running=false;start.Content="Connect";status.Text="Test stopped";plot.Children.Clear();position.Text="";rendered=default;
     }
@@ -119,7 +119,7 @@ partial class Probe:Window {
                 trial?.Stop("Session changed • restart test");lifted=eligible=false;
                 if(running)Stop();
             }
-            if(msg==0x11)trial?.Stop("Session ending");
+            if(msg==0x11){startPending=false;trial?.Stop("Session ending");}
             if(running && msg==0xfe){EndPractice();Scan();}
             if(running && msg==0xff){
                 int stamp=GetMessageTime();
@@ -149,6 +149,7 @@ partial class Probe:Window {
     public string Evidence=>summary+"\n"+status.Text+"\n"+stats.Text+"\n"+info.Text+"\nSession notifications: "+watching;
     void Tick(){
         
+        SignInTick();
         bool testing=trial!=null && !trial.Done;
         StudioTick(testing);
         long t=Environment.TickCount64;
@@ -194,10 +195,15 @@ partial class Probe:Window {
         if(args.Contains("--test"))return Tests.Run();
         using var mutex=new Mutex(true,@"Local\Rimpad.GesturePreview",out bool first);
         using var signal=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\Rimpad.GesturePreviewShow");
-        if(!first){signal.Set();return 0;}
+        bool background=StartupRequest(args);
+        if(!first){if(ShouldRestore(args))signal.Set();return 0;}
         var app=new Application{ShutdownMode=ShutdownMode.OnMainWindowClose};var win=new Probe(true);
         var watch=ThreadPool.RegisterWaitForSingleObject(signal,(_,_)=>win.Dispatcher.InvokeAsync(()=>{win.Restore();}),null,-1,false);
-        int result=app.Run(win);watch.Unregister(null);return result;
+        app.MainWindow=win;
+        if(background){
+            if(!win.BeginTraySession()){watch.Unregister(null);win.Quit();return 2;}
+        }else win.Show();
+        int result=app.Run();watch.Unregister(null);return result;
     }
 }
 
