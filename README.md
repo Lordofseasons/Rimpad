@@ -1,18 +1,26 @@
+<img src="assets/Rimpad.png" width="72" alt="Rimpad icon">
+
 # Rimpad
 
 Hold a key to turn your Windows Precision Touchpad into a control panel. Slide along an edge to adjust volume, brightness or playback. Tap the top strip to run shortcuts, or draw a gesture in the middle.
 
-**Windows 11 x64** · **.NET 10 Desktop Runtime** · **Preview 0.6C**
+**Windows 11 x64 | Preview 0.8.0-preview.1 | .NET 10 Desktop included**
 
 <p align="center">
   <img src="docs/images/volume.png" width="232" alt="Windows-style volume control at 62">
   <img src="docs/images/brightness.png" width="232" alt="Light theme brightness control at 100">
 </p>
 
+## See the controls
+
+<img src="docs/images/rimpad-demo.gif" width="840" alt="Simulated gestures for volume, brightness, playback and top-row shortcuts">
+
+This 12-second simulation uses the Rimpad touchpad map and overlay with a Copilot key mapped to Right Control.
+
 ## Run Rimpad
 
-1. Download **Rimpad-6C.exe** from this repository’s **Releases** section. This is an unsigned preview. Use a Windows 11 x64 PC with a compatible Precision Touchpad and the [Microsoft .NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10).
-2. Start the EXE as a standard user. Rimpad starts paused. On the tested keyboard, Windows maps the Copilot key to **Right Control**. If your keyboard differs, choose an available activation key in **General**.
+1. Quit any earlier copy from the tray. If using a portable version with startup enabled, turn off startup there first. Run **Rimpad-0.8.0-preview.1-win-x64-Setup.exe** from the preview package. This unsigned installer can trigger SmartScreen or antivirus warnings. Keep protections enabled. Verify the source and checksum before proceeding.
+2. Install for your own account, then open **Rimpad** from Start. Rimpad starts paused. On the tested keyboard, Windows maps the Copilot key to **Right Control**. If your keyboard differs, choose an available activation key in **General**.
 3. Select **Apply**, slide one finger and lift it, then select **Enable**.
 4. Hold your activation key **before** touching the pad. Lift your finger to finish a gesture. Release the key to regain pointer control.
 
@@ -47,7 +55,7 @@ Pause before editing. On **Pad**, adjust edge width, sensitivity and the five bu
 
 </details>
 
-Closing settings leaves Rimpad in the system tray. Use **Pause**, **Settings** or **Quit** there. Startup at sign-in is optional and starts paused. Turn it off before moving or deleting the EXE.
+Closing settings leaves Rimpad in the system tray. Use **Pause**, **Settings** or **Quit** there. Startup at sign-in is optional and starts paused. To uninstall, quit from the tray and use **Settings > Apps > Installed apps > Rimpad > Uninstall**. This preserves settings and training examples. Uninstall before installing a newer preview.
 
 ## Compatibility and privacy
 
@@ -58,7 +66,7 @@ Closing settings leaves Rimpad in the system tray. Use **Pause**, **Settings** o
 
 ## Development
 
-See [Build and test](docs/BUILD.md) for prerequisites and verification. The project uses C# and WPF with a small C++/WinRT helper. The preview is framework-dependent.
+Read the [quality report](docs/QA.md) for measurements and outstanding hardware checks. See [Build and test](docs/BUILD.md) for prerequisites and verification. The project uses C# and WPF with a small C++/WinRT helper. The installer bundles an app-local .NET 10 Desktop runtime. See [installation checks](docs/INSTALL.md).
 
 | Folder | Purpose |
 | --- | --- |
@@ -70,4 +78,4 @@ See [Build and test](docs/BUILD.md) for prerequisites and verification. The proj
 
 ## License
 
-No project-wide license has been selected. The [Microsoft .NET license notice](docs/DotNet-MIT.txt) applies to the bundled .NET components.
+[All rights reserved](LICENSE) for Rimpad. No open-source license is granted. The [Microsoft .NET license notice](docs/DotNet-MIT.txt) applies to the bundled .NET components.

@@ -19,7 +19,7 @@ static class ActionTests {
         finally{System.Runtime.InteropServices.NativeLibrary.Free(native);}
         var hud=new Indicator();
         hud.Refresh(1,(50,80),new("Mute",-1,4),10);
-        check(hud.IsVisible && hud.Width==292 && hud.Height==48 && !hud.IsActive,"top row nonactivating");
+        check(hud.IsVisible && hud.PopupWidth==292 && hud.PopupHeight==48 && !hud.IsActive,"top row nonactivating");
         var drawing=new Feedback("Drawing",-1,-1,new[]{new Pt(.31,.46),new Pt(.6,.55)});
         hud.Refresh(1,(50,80),drawing,100);
         hud.Refresh(1,(50,80),drawing,2000);

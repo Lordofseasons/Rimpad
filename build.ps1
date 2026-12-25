@@ -2,7 +2,8 @@ $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
 New-Item -Type Directory -Force outputs,work | Out-Null
 $base="$env:ProgramFiles\dotnet\shared"
-$core=(Get-ChildItem "$base\Microsoft.NETCore.App\10.0.*" -Directory | Sort-Object {[version]$_.Name} -Descending)[0]
+$core=Get-ChildItem "$base\Microsoft.NETCore.App\10.0.*" -Directory | Where-Object {Test-Path "$base\Microsoft.WindowsDesktop.App\$($_.Name)"} | Sort-Object {[version]$_.Name} -Descending | Select-Object -First 1
+if(!$core){throw "Install .NET 10 Desktop x64"}
 $desktop="$base\Microsoft.WindowsDesktop.App\$($core.Name)"
 Add-Type -Path "$PSHOME\Microsoft.CodeAnalysis.dll","$PSHOME\Microsoft.CodeAnalysis.CSharp.dll"
 $refs=@{}
@@ -24,11 +25,12 @@ $trees=foreach($a in Get-ChildItem src,tests -Recurse -Filter *.cs){
 $opt=[Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions]::new([Microsoft.CodeAnalysis.OutputKind]::ConsoleApplication)
 $c=[Microsoft.CodeAnalysis.CSharp.CSharpCompilation]::Create('RimpadProbe',[Microsoft.CodeAnalysis.SyntaxTree[]]$trees,[Microsoft.CodeAnalysis.MetadataReference[]]$refs.Values,$opt)
 $s=[IO.File]::Create("$PSScriptRoot\work\RimpadProbe.dll")
-try { $r=$c.Emit($s) } finally { $s.Dispose() }
+$icon=[Microsoft.CodeAnalysis.ResourceDescription]::new("Rimpad.ico",[Func[IO.Stream]]{[IO.File]::OpenRead("$PSScriptRoot\assets\Rimpad.ico")},$true)
+try { $r=$c.Emit($s,$null,$null,$null,[Microsoft.CodeAnalysis.ResourceDescription[]]@($icon)) } finally { $s.Dispose() }
 $r.Diagnostics | Where-Object Severity -ne Hidden | ForEach-Object ToString
 if(!$r.Success){throw 'Compilation failed'}
 '{"runtimeOptions":{"tfm":"net10.0","framework":{"name":"Microsoft.WindowsDesktop.App","version":"10.0.0"}}}' | Set-Content work\RimpadProbe.runtimeconfig.json -Encoding utf8NoBOM
-& "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /out:outputs\Rimpad-6C.exe /resource:docs\DotNet-MIT.txt /resource:work\System.CodeDom.dll /resource:work\System.Management.dll /resource:work\RimpadNative.dll /resource:work\RimpadProbe.dll /resource:work\RimpadProbe.runtimeconfig.json Launcher.cs
+& "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /win32icon:assets\Rimpad.ico /out:outputs\Rimpad.exe /resource:docs\DotNet-MIT.txt /resource:work\System.CodeDom.dll /resource:work\System.Management.dll /resource:work\RimpadNative.dll /resource:work\RimpadProbe.dll /resource:work\RimpadProbe.runtimeconfig.json Launcher.cs
 if($LASTEXITCODE){throw 'Launcher failed'}
 dotnet work\RimpadProbe.dll --test
 if($LASTEXITCODE){throw 'Tests failed'}

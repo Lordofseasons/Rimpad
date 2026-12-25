@@ -42,7 +42,7 @@ sealed class Indicator:Window {
         contrast=hc?SystemColors.HighlightTextBrush:Paint(light?"FFFFFF":"092235");
         var panelColor=hc?SystemColors.WindowBrush:Paint(light?"FAF7F7F7":"FA292929");
         var edge=hc?ink:Paint(light?"29000000":"24FFFFFF");
-        Width=240;Height=48;WindowStyle=WindowStyle.None;AllowsTransparency=true;
+        Width=300;Height=56;WindowStyle=WindowStyle.None;AllowsTransparency=true;
         Background=Brushes.Transparent;ShowActivated=false;Topmost=true;Focusable=false;ShowInTaskbar=false;IsHitTestVisible=false;
         FontFamily=new FontFamily("Segoe UI Variable Text, Segoe UI");
         UseLayoutRounding=true;
@@ -60,7 +60,7 @@ sealed class Indicator:Window {
         row.Children.Add(selected);
         Configure(new Profile());
         panel.Children.Add(row);panel.Children.Add(line);
-        Content=new Border{Child=panel,CornerRadius=new CornerRadius(9),Background=panelColor,BorderBrush=edge,BorderThickness=new Thickness(1)};
+        Content=new Border{Child=panel,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom,CornerRadius=new CornerRadius(9),Background=panelColor,BorderBrush=edge,BorderThickness=new Thickness(1)};
         handle=new WindowInteropHelper(this).EnsureHandle();
         SetWindowLongW(handle,-20,GetWindowLongW(handle,-20)|RequiredStyles);
     }
@@ -87,27 +87,31 @@ sealed class Indicator:Window {
         if(s.StartsWith("Release"))return "\uE765";
         return "\uE946";
     }
-    void Present(Feedback value){
+    internal double PopupWidth=>((Border)Content).Width;
+    internal double PopupHeight=>((Border)Content).Height;
+    internal void Present(Feedback value){
+        // Keep the native transparent window fixed. Only the inner card changes size.
+        var card=(Border)Content;
+        card.Height=value.Drawing!=null?56:value.Button>=0 || value.Percent>=0?48:42;
         bool buttons=value.Button>=0, drawing=value.Drawing!=null, meter=value.Percent>=0;
         title.Visibility=symbol.Visibility=buttons||drawing?Visibility.Collapsed:Visibility.Visible;
         track.Visibility=meter?Visibility.Visible:Visibility.Collapsed;
         row.Visibility=buttons?Visibility.Visible:Visibility.Collapsed;
         line.Visibility=drawing?Visibility.Visible:Visibility.Collapsed;
-        Height=48;
         if(buttons){
-            Width=292;selected.Text=value.Text;
+            card.Width=292;selected.Text=value.Text;
             for(int i=0;i<5;i++){
                 var cell=(Border)row.Children[i];
                 cell.Background=value.Button==i?accent:Brushes.Transparent;
                 ((TextBlock)cell.Child).Foreground=value.Button==i?contrast:ink;
             }
         }else if(drawing){
-            Width=106;Height=56;line.Stroke=accent;
+            card.Width=106;line.Stroke=accent;
             var points=new PointCollection(value.Drawing.Length);
             foreach(var pt in value.Drawing)points.Add(new Point(2+74*pt.X,2+40*pt.Y));
             line.Points=points;
         }else if(meter){
-            Width=232;
+            card.Width=232;
             int n=Math.Clamp(value.Percent,0,100);
             symbol.Text=value.Text.StartsWith("Brightness")?"\uE706":n==0?"\uE74F":n<34?"\uE993":n<67?"\uE994":"\uE995";
             title.Width=28;title.Margin=new Thickness(0);title.TextAlignment=TextAlignment.Center;
@@ -115,13 +119,13 @@ sealed class Indicator:Window {
             fill.Width=Track*n/100;
             knob.Margin=new Thickness(fill.Width,0,0,0);
         }else{
-            Height=42;
+            
             symbol.Text=StatusGlyph(value.Text);
             title.Margin=new Thickness(10,0,0,0);title.Width=double.NaN;title.MaxWidth=248;
             title.FontSize=13;title.TextAlignment=TextAlignment.Left;
             title.Text=string.Join(" ",value.Text.Split(' ',StringSplitOptions.RemoveEmptyEntries));
             title.Measure(new Size(double.PositiveInfinity,42));
-            Width=Math.Clamp(Math.Ceiling(title.DesiredSize.Width)+50,100,300);
+            card.Width=Math.Clamp(Math.Ceiling(title.DesiredSize.Width)+50,100,300);
         }
     }
 

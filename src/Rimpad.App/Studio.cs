@@ -48,15 +48,19 @@ partial class Probe {
         Resize();
     }
     void BuildStudio(){
+        using(var logo=typeof(Probe).Assembly.GetManifestResourceStream("Rimpad.ico")){
+            var bmp=new System.Windows.Media.Imaging.BitmapImage();
+            bmp.BeginInit();bmp.StreamSource=logo;bmp.CacheOption=System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;bmp.EndInit();bmp.Freeze();Icon=bmp;
+        }
         Title="Rimpad  •  Settings";Width=Math.Min(960,SystemParameters.WorkArea.Width*.96);Height=Math.Min(820,SystemParameters.WorkArea.Height*.94);
         MinWidth=660;MinHeight=490;WindowStartupLocation=WindowStartupLocation.CenterScreen;
         Background=Ink;Foreground=Brushes.White;FontFamily=new FontFamily("Segoe UI");UseLayoutRounding=true;
-        if(production)try{saved=store.Load();}catch(Exception ex){store.Locked=true;store.Notice="Settings unavailable. "+ex.Message;}
+        if(production)try{saved=store.Load();saved.Startup=OwnStartup(Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run","Rimpad",null) as string,Environment.GetEnvironmentVariable("RIMPAD_LAUNCHER"));}catch(Exception ex){store.Locked=true;store.Notice="Settings unavailable. "+ex.Message;}
         var root=new DockPanel{Background=Ink};Content=root;
         var side=new StackPanel{Width=176,Margin=new Thickness(14,18,8,0)};
         DockPanel.SetDock(side,Dock.Left);root.Children.Add(side);
         side.Children.Add(Label(" R I M P A D",23,Mint));
-        side.Children.Add(Label("  TOUCHPAD    /    06",11,Quiet));
+        side.Children.Add(Label("  TOUCHPAD    /    07",11,Quiet));
         side.Children.Add(nav);nav.Margin=new Thickness(0,22,0,12);
         foreach(var name in new[]{"Pad","Gestures","General","Diagnostics","About"}){
             int i=nav.Children.Count;var btn=ActionButton(name,()=>Switch(i));btn.HorizontalContentAlignment=HorizontalAlignment.Left;nav.Children.Add(btn);
@@ -73,7 +77,7 @@ partial class Probe {
         replay=ActionButton("Replay",Replay);clear=ActionButton("Delete sample",Clear);
         foreach(var v in new UIElement[]{Header("Diagnostics",28),Label("Optional raw samples stay in memory. Replay never runs actions.",14,Quiet),Row(record,replay,clear),trialInfo,status,position,stats,info,details})toolsPage.Children.Add(v);
         aboutPage.Children.Add(Header("Rimpad",30));
-        aboutPage.Children.Add(Box(Header("Version 0.6C  •  Windows x64",17),Label("Development build   /   .NET 10 Desktop\nSettings are stored locally in %AppData%\\Rimpad. No telemetry or network access.",14,Quiet)));
+        aboutPage.Children.Add(Box(Header("Version 0.8.0-preview.1  •  Windows x64",17),Label("Preview build   /   .NET 10 Desktop\nSettings are stored locally in %AppData%\\Rimpad. No telemetry or network access.",14,Quiet)));
         aboutPage.Children.Add(Header("Getting started"));
         aboutPage.Children.Add(Guide());
         edge.ValueChanged+=(_,_)=>{draft.Edge=edge.Value;edgeLabel.Text=$"Edge width   {edge.Value:P0}    ";Change();};
@@ -120,10 +124,12 @@ partial class Probe {
         try{store.Save(draft);}catch{if(update)Startup(saved.Startup);throw;}
         saved=Preferences.Clone(draft);LoadDraft();message.Text="Saved • Ready to enable";
     }
+    static bool OwnStartup(string command,string path)=>!string.IsNullOrEmpty(path) && string.Equals(command,"\""+path+"\"",StringComparison.OrdinalIgnoreCase);
     static void Startup(bool on){
         using var run=Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run");
-        if(!on){run.DeleteValue("Rimpad",false);return;}
+
         var path=Environment.GetEnvironmentVariable("RIMPAD_LAUNCHER");
+        if(!on){if(OwnStartup(run.GetValue("Rimpad") as string,path))run.DeleteValue("Rimpad",false);return;}
         if(!File.Exists(path) || path.Length>255)throw new IOException("Run the packaged EXE from a permanent local folder.");
         run.SetValue("Rimpad","\""+path+"\"",RegistryValueKind.String);
     }
@@ -131,20 +137,12 @@ partial class Probe {
     Forms.ToolStripMenuItem pauseItem;
     void Restore(){Show();WindowState=WindowState.Normal;Activate();}
     void Quit(){quitting=true;Close();}
-    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr icon);
+
     void MakeTray(){
         try{
-            using var bitmap=new System.Drawing.Bitmap(32,32);
-            using(var g=System.Drawing.Graphics.FromImage(bitmap)){
-                g.Clear(System.Drawing.Color.FromArgb(16,22,30));
-                using var pen=new System.Drawing.Pen(System.Drawing.Color.FromArgb(117,229,194),3);
-                g.DrawRectangle(pen,4,6,24,20);g.DrawLine(pen,5,12,27,12);g.DrawLine(pen,10,13,10,25);
-            }
-            var h=bitmap.GetHicon();
-            try{
-                using var icon=System.Drawing.Icon.FromHandle(h);
-                tray=new Forms.NotifyIcon{Text="Rimpad",Icon=(System.Drawing.Icon)icon.Clone(),ContextMenuStrip=new Forms.ContextMenuStrip()};
-            }finally{DestroyIcon(h);}
+            using var stream=typeof(Probe).Assembly.GetManifestResourceStream("Rimpad.ico");
+            using var icon=new System.Drawing.Icon(stream,32,32);
+            tray=new Forms.NotifyIcon{Text="Rimpad",Icon=(System.Drawing.Icon)icon.Clone(),ContextMenuStrip=new Forms.ContextMenuStrip()};
             tray.ContextMenuStrip.Items.Add("Settings",null,(_,_)=>Restore());
             pauseItem=new Forms.ToolStripMenuItem("Pause",null,(_,_)=>trial?.Stop("Paused"));
             tray.ContextMenuStrip.Items.Add(pauseItem);

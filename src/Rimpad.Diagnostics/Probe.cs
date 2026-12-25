@@ -190,6 +190,7 @@ partial class Probe:Window {
     readonly long sessionStart=Environment.TickCount64;
     [STAThread] public static int Main(string[] args){
         Win.SetProcessDpiAwarenessContext(new IntPtr(-4));
+        if(args.Contains("--qa"))return QualityRun(args.Contains("--realtime"));
         if(args.Contains("--test"))return Tests.Run();
         using var mutex=new Mutex(true,@"Local\Rimpad.GesturePreview",out bool first);
         using var signal=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\Rimpad.GesturePreviewShow");

@@ -1,0 +1,19 @@
+OS 10.0.26300.0 runtime 10.0.16 processors 28 connected True pads 1
+Idle seconds=60.064 CPU_seconds=0.0625 machine_percent=0.0037 target_under_1=True
+Real-time synthetic run
+minute=0 cycles=0 frames=0 matches=0 managed_bytes=3051088 private_bytes=82014208 handles=511
+minute=5 cycles=300 frames=18300 matches=100 managed_bytes=3138592 private_bytes=95023104 handles=509
+minute=10 cycles=600 frames=36600 matches=200 managed_bytes=3138592 private_bytes=87875584 handles=503
+minute=15 cycles=900 frames=54900 matches=300 managed_bytes=3146752 private_bytes=86269952 handles=503
+minute=20 cycles=1200 frames=73200 matches=400 managed_bytes=3146688 private_bytes=86372352 handles=500
+minute=25 cycles=1500 frames=91500 matches=500 managed_bytes=3138400 private_bytes=86859776 handles=503
+minute=30 cycles=1800 frames=109800 matches=600 managed_bytes=3138464 private_bytes=86933504 handles=503
+minute=35 cycles=2100 frames=128100 matches=700 managed_bytes=3138464 private_bytes=85667840 handles=439
+minute=40 cycles=2400 frames=146400 matches=800 managed_bytes=3138400 private_bytes=85762048 handles=442
+minute=45 cycles=2700 frames=164700 matches=900 managed_bytes=3138464 private_bytes=85708800 handles=439
+minute=50 cycles=3000 frames=183000 matches=1000 managed_bytes=3138504 private_bytes=85831680 handles=442
+minute=55 cycles=3300 frames=201300 matches=1100 managed_bytes=3146792 private_bytes=85737472 handles=439
+minute=60 cycles=3600 frames=219600 matches=1200 managed_bytes=3146664 private_bytes=85770240 handles=439
+Replay elapsed_seconds=3600.05 completed=3600
+Synthetic UI samples=240 p50_ms=31.47 p95_ms=48.04 max_ms=62.17
+Peak private growth from minute 5 in bytes=0

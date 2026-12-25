@@ -7,6 +7,8 @@ using System.Windows.Media.Imaging;
 partial class Probe {
     internal void VerifyStudio(Action<bool,string> check){
         if(production)throw new InvalidOperationException();
+        check(OwnStartup("\"C:\\Apps\\Rimpad.exe\"",@"c:\apps\rimpad.exe"),"installed startup detected");
+        check(!OwnStartup("\"C:\\Old\\Rimpad.exe\"",@"C:\Apps\Rimpad.exe") && !OwnStartup(null,null),"foreign startup preserved");
         foreach(bool light in new[]{true,false}){
             var hud=new Indicator(light);
             var samples=new Feedback[]{new("Volume",62),new("Brightness",100),new("Screenshot",-1,1),
@@ -16,9 +18,9 @@ partial class Probe {
             foreach(var sample in samples){
                 hud.Refresh(1,(20,20),sample,i*10);
                 hud.UpdateLayout();
-                check(hud.Safe && !hud.IsActive && hud.Width<=300 && hud.Height<=56 && (sample.Percent<0 || hud.Width==232),"compact overlay "+light+" / "+i);
+                check(hud.Safe && !hud.IsActive && hud.Width==300 && hud.Height==56 && hud.PopupWidth<=300 && hud.PopupHeight<=56 && (sample.Percent<0 || hud.PopupWidth==232),"compact overlay "+light+" / "+i);
                 if(Environment.GetEnvironmentVariable("RIMPAD_RENDER_TEST")=="1"){
-                    var bitmap=new RenderTargetBitmap((int)hud.Width*2,(int)hud.Height*2,192,192,PixelFormats.Pbgra32);
+                    var bitmap=new RenderTargetBitmap((int)hud.PopupWidth*2,(int)hud.PopupHeight*2,192,192,PixelFormats.Pbgra32);
                     bitmap.Render((Visual)hud.Content);
                     var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bitmap));
                     using var f=File.Create(Path.Combine(AppContext.BaseDirectory,"hud"+light+i+".png"));png.Save(f);
@@ -27,6 +29,7 @@ partial class Probe {
             }
             hud.Close();
         }
+        check(Icon!=null,"window icon from embedded resource");
         MakeTray();
         check(tray!=null && tray.ContextMenuStrip.Items.Count==3 && !tray.Visible,"tray icon and menu constructed offscreen");
         DisposeTray();
