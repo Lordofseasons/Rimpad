@@ -1,0 +1,35 @@
+name: Windows preview
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build and run checks
+        shell: pwsh
+        run: |
+          dotnet tool install PowerShell --version 7.6.11 --tool-path "$env:RUNNER_TEMP\shell"
+          if ($LASTEXITCODE) { throw 'PowerShell installation failed' }
+          & "$env:RUNNER_TEMP\shell\pwsh.exe" -NoProfile -File .\build.ps1
+          if ($LASTEXITCODE) { throw 'Build failed' }
+          & "$env:RUNNER_TEMP\shell\pwsh.exe" -NoProfile -File .\installer\package.ps1
+          if ($LASTEXITCODE) { throw 'Installer verification failed' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Rimpad-preview-win-x64
+          if-no-files-found: error
+          path: |
+            outputs/*-Setup.exe
+            outputs/SHA256SUMS.txt
