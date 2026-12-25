@@ -41,3 +41,26 @@ foreach($name in 'System.Management.dll','System.CodeDom.dll'){
  Copy-Item -LiteralPath $file -Destination work -Force
  $refs[$name]=[Microsoft.CodeAnalysis.MetadataReference]::CreateFromFile("$PSScriptRoot\work\$name")
 }
+& .\native.cmd
+if($LASTEXITCODE){throw "Native build failed"}
+$trees=foreach($a in Get-ChildItem src,tests -Recurse -Filter *.cs){
+ [Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree]::ParseText([IO.File]::ReadAllText($a.FullName),$null,$a.Name)
+}
+$opt=[Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions]::new([Microsoft.CodeAnalysis.OutputKind]::ConsoleApplication)
+$c=[Microsoft.CodeAnalysis.CSharp.CSharpCompilation]::Create('RimpadProbe',[Microsoft.CodeAnalysis.SyntaxTree[]]$trees,[Microsoft.CodeAnalysis.MetadataReference[]]$refs.Values,$opt)
+$s=[IO.File]::Create("$PSScriptRoot\work\RimpadProbe.dll")
+$icon=[Microsoft.CodeAnalysis.ResourceDescription]::new("Rimpad.ico",[Func[IO.Stream]]{[IO.File]::OpenRead("$PSScriptRoot\assets\Rimpad.ico")},$true)
+try { $r=$c.Emit($s,$null,$null,$null,[Microsoft.CodeAnalysis.ResourceDescription[]]@($icon)) } finally { $s.Dispose() }
+$r.Diagnostics | Where-Object Severity -ne Hidden | ForEach-Object ToString
+if(!$r.Success){throw 'Compilation failed'}
+'{"runtimeOptions":{"tfm":"net10.0","framework":{"name":"Microsoft.WindowsDesktop.App","version":"10.0.0"}}}' | Set-Content work\RimpadProbe.runtimeconfig.json -Encoding utf8NoBOM
+& "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /win32icon:assets\Rimpad.ico /out:outputs\Rimpad.exe /resource:docs\DotNet-MIT.txt /resource:work\System.CodeDom.dll /resource:work\System.Management.dll /resource:work\RimpadNative.dll /resource:work\RimpadProbe.dll /resource:work\RimpadProbe.runtimeconfig.json Launcher.cs
+if($LASTEXITCODE){throw 'Launcher failed'}
+dotnet work\RimpadProbe.dll --test
+if($LASTEXITCODE){throw 'Tests failed'}
+
+
+
+
+
+
