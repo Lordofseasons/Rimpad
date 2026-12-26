@@ -3,9 +3,30 @@ using System.Threading;
 
 enum Mode { Disabled, Idle, Armed, ActiveContact, ShortcutBypass, Resetting }
 
+// Raw Input revokes access immediately. Only the hook thread resets gesture state.
+sealed class ReportGuard {
+    int published,applied,confirmed;
+    public int Stream=>Volatile.Read(ref published);
+    public bool Waiting=>Volatile.Read(ref confirmed)!=Stream;
+    public void Reject()=>Interlocked.Increment(ref published);
+    public bool Valid(int stream)=>stream==Stream && !Waiting;
+    public bool ResetNeeded(){
+        int current=Stream;
+        if(applied==current)return false;
+        applied=current;return true;
+    }
+    public bool ConsumeRecovery(ContactEvent frame){
+        if(frame.Stream!=applied || frame.Stream!=Stream)return true;
+        if(!Waiting)return false;
+        // A complete, explicit all-up frame restores idle only. Never synthesize a lift.
+        if(frame.Down==0 && frame.Up!=0)Volatile.Write(ref confirmed,applied);
+        return true;
+    }
+}
+
 // One producer (raw input dispatcher), one consumer (hook thread).
 record Finger(int Id,double X,double Y,bool Tip);
-readonly record struct ContactEvent(int Generation, int Stamp, ulong Down, ulong Up, ulong First,Finger[] Contacts=null){
+readonly record struct ContactEvent(int Generation, int Stamp, ulong Down, ulong Up, ulong First,Finger[] Contacts=null,int Stream=0){
     public static bool From(int generation,int stamp,System.Collections.Generic.List<Finger> contacts,out ContactEvent item){
         item=default;
         if(contacts.Count is 0 or >32)return false;
