@@ -111,7 +111,12 @@ class Pad {
     readonly List<Field> fields=new();
     readonly int size;
     public double Ratio;
-    public int Reports,Errors;
+    public int Reports,Errors,Filtered;
+    public bool WaitingForLift{get;private set;}
+    void FilterTouch(){
+        Filtered++;WaitingForLift=true;
+        State.Reset();
+    }
     public string LastError="";
     public Pad(byte[] d,string name){
         Descriptor=d;
@@ -161,11 +166,12 @@ class Pad {
             foreach(var link in links.Take(remaining)){
                 var x=Find(1,48,link);var y=Find(1,49,link);
                 var confidence=Find(13,71,link);
-                if(confidence!=null && Read(confidence,71)==0)throw new InvalidDataException("Low confidence");
+                if(confidence!=null && Read(confidence,71)==0){FilterTouch();return;}
                 int id=Read(Find(13,81,link),81);
                 bool tip=Read(Find(13,66,link),66)!=0;
                 int xv=Read(x,48),yv=Read(y,49);
                 State.Add(new(id,x.Scale(xv),y.Scale(yv),tip),time);
+                if(!State.Pending && !State.Current.Any(point=>point.Tip))WaitingForLift=false;
             }
         }catch(Exception ex){Fail(ex.Message);}
     }
