@@ -1,6 +1,12 @@
-# Preview 7 verification
+# Preview 12 verification
 
-The Windows x64 build passed 340 local checks, including session event handling, startup cancellation, live trace bounds, theme changes and button focus. Setup verification and the removal fixture passed. Global shortcut registration was denied in the test environment. Follow the [desktop checklist](INSTALL.md#desktop-acceptance-checklist) on each target machine.
+The Windows x64 build passed 725 local checks, including session event handling, startup cancellation, live trace bounds, theme changes and button focus. Setup verification and the removal fixture passed. Global shortcut registration was denied in the test environment. Follow the [desktop checklist](INSTALL.md#desktop-acceptance-checklist) on each target machine.
+
+## Preview 12 measurements
+
+Windows 11 build 26300, 28 logical processors, .NET 10.0.16, one touchpad connected. The hidden app with interception paused used 0.125 CPU seconds over 60.057 seconds (0.0074% of total machine CPU). The accelerated run finished 3,600 simulated holds, 219,600 frames and 1,200 expected shape matches in 3.10 seconds. Peak private growth after the first 300 holds was 5.63 MiB. Sampled handle count stayed at 530. Across 240 hidden WPF layout samples, p95 was 48.15 ms and maximum was 60.95 ms. This does not measure end-to-end latency. [Raw benchmark](preview12.txt)
+
+Preview 11 and Preview 12 produced byte-identical settings after loading and saving an isolated copy of the existing profile. A real upgrade still needs verification. The [release checklist](RELEASE-CHECKS.md) covers the remaining desktop tests, five real restarts and overnight observation. No stable release decision has been made.
 
 ## Historical benchmarks from 0.7A
 
@@ -45,8 +51,8 @@ Prior manual confirmations cover earlier previews on one laptop. The tester subs
 | Area | Evidence | Remaining checks |
 | --- | --- | --- |
 | Paused and released input | Automated pass for disabled state, release and fresh press | Normal keyboard and pad use on 0.7A |
-| Pointer suppression | Earlier manual pass for Copilot freeze and release | External mouse, scrolling and unintended native gestures |
-| Windows shortcuts | Earlier Win activation failed when Start opened on release. Copilot became the default | Plain Win, Win+D and Win+E outside activation |
+| Pointer suppression | Verify both activation paths on hardware | External mouse, scrolling and unintended native gestures |
+| Windows shortcuts | Right Ctrl and Win+Shift+F23 both activate | Plain Win, Win+D and Win+E outside activation |
 | Key combinations | Automated pass for repeats, bypass and 100 simulated cycles | Both Win keys, modifiers and 100 physical cycles |
 | Emergency recovery | Automated pass for watchdog and worker stall. Live registration failed with access denied | Esc, Ctrl+Alt+F11, unavailable key and blocked UI |
 | Interrupted sessions | Automated pass for reset, missing lift and queue overflow | Lock, resume, removal, missed key-up and quit |
@@ -62,13 +68,13 @@ Prior manual confirmations cover earlier previews on one laptop. The tester subs
 
 ## First live check
 
-Quit the previous tray instance. Save open work and launch Rimpad-7A.exe as a standard user. Keep the Copilot mapping at Right Control. Follow the touchpad check before enabling. If registration fails, leave Rimpad paused.
+Quit the previous tray instance. Save open work and launch Rimpad as a standard user. Follow the touchpad check before enabling. If registration fails, leave Rimpad paused.
 
-1. With the pad untouched, hold Copilot and press Esc. Verify pointer recovery and paused status. Re-enable and repeat with Ctrl+Alt+F11.
+1. Repeat with each input. With the pad untouched, hold the activation key and press Esc. Verify pointer recovery and paused status. Re-enable and repeat with Ctrl+Alt+F11.
 2. Re-enable and alternate the volume, brightness, top shortcut and drawing overlays. Check that every card is fully visible and focus stays in the original window.
-3. Release Copilot. Confirm immediate normal pointer movement, no Start menu and no stuck modifiers. Quit from the tray and verify that ordinary shortcuts still work.
+3. Release the activation key. Confirm immediate normal pointer movement, no Start menu and no stuck modifiers. Quit from the tray and verify that ordinary shortcuts still work.
 
-Executable SHA-256 for this build only
+Historical 0.7A executable SHA-256
 
 `6E70FA3A7C4AB521C2A45D43A43309A869C04575E8FBEE35420FD26467F7C26A`
 
