@@ -10,7 +10,7 @@ partial class Probe {
     readonly Slider edge=new(){Minimum=.08,Maximum=.20,Value=.12,Width=125,TickFrequency=.01,IsSnapToTickEnabled=true,VerticalAlignment=VerticalAlignment.Center};
     readonly TextBlock edgeLabel=Label("Edge width   12%    ",13,Quiet);
     readonly StackPanel workbench=new(),inspector=new();
-    readonly TextBlock keyValue=Label("",14,TextInk);
+    readonly TextBlock keyValue=Label("Activation key     Right Ctrl",14,TextInk);
     readonly List<Pt> trail=new();
     readonly List<(Button button,Zone zone,int slot)> tiles=new();
     readonly Polyline stroke=new(){Stroke=Mint,StrokeThickness=3.5,StrokeLineJoin=PenLineJoin.Round,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,IsHitTestVisible=false};
@@ -43,7 +43,6 @@ partial class Probe {
             padOptions.Children.Add(inspector);
             padOptions.Children.Add(Row(edgeLabel,edge));
             padOptions.Children.Add(keyValue);
-            padOptions.Children.Add(ActionButton("Change activation key",()=>Switch(2)));
             padOptions.Children.Add(bindings);
         }
         calibrationOptions.Children.Clear();
@@ -150,7 +149,7 @@ partial class Probe {
         PaintStroke(trail);
         Highlight(v);
         result.Text=feedback?.Text??(v.Area==Zone.Top && v.Button>=0?draft.Buttons[v.Button].Label():v.Area!=null?v.Text:
-            trail.Count>0?"Live preview":running?"Hold "+KeyName(saved.Key)+" to use controls":"Disconnected");
+            trail.Count>0?"Live preview":running?"Hold Right Ctrl to use controls":"Disconnected");
         traceDirty=false;displayed=feedback;drawn=v;
     }
 }
