@@ -7,15 +7,15 @@ partial class Probe {
     static bool StartupRequest(string[] args)=>args.Length==1 && args[0]=="--startup";
     static bool ShouldRestore(string[] args)=>!StartupRequest(args);
     static string PadIdentity(Pad p)=>Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(p.Details)));
-    static bool TrustedStartup(Profile profile,bool locked,bool watching,int count,string device,bool fault)=>
-        !locked && !fault && profile.Startup && profile.Welcomed && watching && count==1 &&
-        !string.IsNullOrEmpty(device) && profile.StartupPad==device;
+    static bool TrustedStartup(Profile profile,bool locked,bool watching,int count,string device,bool fault,string resumePad=null)=>
+        !locked && !fault && (profile.Startup || resumePad!=null) && profile.Welcomed && watching && count==1 &&
+        !string.IsNullOrEmpty(device) && (resumePad??profile.StartupPad)==device;
     static string FaultFile=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"Rimpad","startup-paused");
-    // A sign-in may finish after the hook thread is already running.
-    // Only a matching local unlock may resume a suspended, unused automatic start.
     const string LockStop="Session changed - Windows locked";
-    bool resumeOnUnlock;
-    Freeze automaticTrial;
+    const string SleepStop="Session changed - suspended";
+    bool resumeOnUnlock,sessionLocked,suspended;
+    // Memory only. A manual enable never grants permission for a future sign-in.
+    string resumePad,activePad;
     string sessionEvent="No session notification yet";
     static string SessionName(long code)=>code switch{
         1=>"Console connected",2=>"Console disconnected",3=>"Remote connected",4=>"Remote disconnected",
@@ -23,27 +23,39 @@ partial class Probe {
         15=>"Desktop ready",_=>"Windows session event "+code
     };
     static bool SignInNotice(long code)=>code is 1 or 5 or 8 or 15;
-    static bool CanResumeLogin(bool pending,bool automatic,bool used,bool hidden,string stop)=>
-        hidden && (pending || automatic && !used) && stop==null;
-    void SessionNotice(long code){
-        sessionEvent=SessionName(code);
-        if(SignInNotice(code)){
-            if(code==8 && resumeOnUnlock){
-                resumeOnUnlock=false;
-                if(!IsVisible && !dirty && !recording && !practicing && !capturing &&
-                   saved.Startup && saved.Welcomed && !store.Locked &&
-                   (trial==null || trial.StopReason==LockStop)){
-                    startPending=true;
-                    startupTime=lastPadChange=Environment.TickCount64;
-                    nextCheck=nextScan=0;
-                }
-            }
-            return;
+    static bool SessionStop(string why)=>why==LockStop || why==SleepStop;
+    void SuspendControls(string reason){
+        // Overlapping lock and suspend notifications must preserve the original decision.
+        string expected=resumeOnUnlock || startPending ? resumePad??saved.StartupPad :
+            trial?.Ready==true && !trial.Recovering ? activePad : null;
+        bool allow=!string.IsNullOrEmpty(expected) && !dirty && !practicing && !recording &&
+            !store.Locked && saved.Welcomed && (trial==null || trial.StopReason==null || SessionStop(trial.StopReason));
+        StopSession(reason);
+        if(allow && (trial==null || SessionStop(trial.StopReason))){
+            resumePad=expected;resumeOnUnlock=true;
         }
-        bool resume=code==7 && CanResumeLogin(startPending,trial!=null && trial==automaticTrial,
-            trial?.HasActivated==true,!IsVisible,trial?.StopReason);
+    }
+    void RequestResume(){
+        if(!resumeOnUnlock || sessionLocked || suspended)return;
+        resumeOnUnlock=false;
+        if(dirty || recording || practicing || store.Locked || !saved.Welcomed ||
+           string.IsNullOrEmpty(resumePad) || trial!=null && !SessionStop(trial.StopReason))return;
+        startPending=true;
+        startupTime=lastPadChange=Environment.TickCount64;
+        nextCheck=nextScan=0;
+    }
+    void SessionNotice(long code){
+        sessionEvent=SessionName(code);CheckEvent("session-"+code);
+        if(code==7){sessionLocked=true;SuspendControls(LockStop);return;}
+        if(code==8){sessionLocked=false;suspended=false;RequestResume();return;}
+        if(SignInNotice(code))return;
         StopSession("Session changed - "+sessionEvent);
-        resumeOnUnlock=resume && (trial==null || trial.StopReason==LockStop && !trial.HasActivated);
+    }
+    void PowerNotice(long code){
+        sessionEvent="Power event "+code;CheckEvent("power-"+code);
+        if(code==4){suspended=true;SuspendControls(SleepStop);return;}
+        if(code==18)return; // Background wake is not permission for interactive input.
+        if(code==6 || code==7){suspended=false;RequestResume();}
     }
     void StopSession(string reason){
         resumeOnUnlock=startPending=false;
@@ -74,6 +86,8 @@ partial class Probe {
     void ObserveStop(){
         if(!production || trial==null || !trial.Done || observed==trial)return;
         observed=trial;
+        CheckEvent(trial.StopReason==Freeze.EscapePause?"esc":trial.StopReason?.StartsWith("Emergency stop")==true?"emergency":
+            Freeze.PersistStop(trial.StopReason)?"fault":"stopped");
         if(!dirty)message.Text="Paused. "+trial.StopReason;
         if(saved.Startup){
             try{RecordStop(FaultFile,trial.StopReason);}
@@ -93,14 +107,14 @@ partial class Probe {
             }catch(Exception){message.Text="Enabled now. Could not clear the pause for next sign-in.";}
         }
         if(!startPending)return;
-        if(trial!=null && trial.StopReason==LockStop){
+        if(trial!=null && SessionStop(trial.StopReason)){
             if(!trial.Done){
                 if(Environment.TickCount64-startupTime>30000)startPending=false;
                 return;
             }
-            trial=null;automaticTrial=null;
+            trial=null;
         }
-        if(trial!=null || dirty || capturing || practicing || recording){
+        if(sessionLocked || suspended || trial!=null || dirty || practicing || recording){
             startPending=false;return;
         }
         long now=Environment.TickCount64;
@@ -122,13 +136,13 @@ partial class Probe {
             if(!running){Start();return;}
             if((pads.Count==0 || failures!=0) && now>=nextScan){nextScan=now+2000;Scan();}
         }
-        bool held=Freeze.Busy(saved.Key);
+        bool held=Freeze.Busy();
         bool connected=running && watching && pads.Count==1 && failures==0 && selected?.WaitingForLift==false;
         if(WaitAtLogin(elapsed,now-lastPadChange,connected,held))return;
         startPending=false;
         if(!connected || held || now-lastPadChange<1500 ||
            !TrustedStartup(saved,store.Locked,watching,pads.Count,selected==null?null:PadIdentity(selected),
-             File.Exists(FaultFile) || selected?.Errors!=0)){
+             File.Exists(FaultFile) || selected?.Errors!=0,resumePad)){
             message.Text=held?Freeze.BusyAtStart:"Check the connected pad and session, then enable manually.";return;
         }
         try{StartControls(false);message.Text="";}
@@ -139,7 +153,7 @@ partial class Probe {
         indicator.Clear();
         indicator.Configure(saved);
         trial=new Freeze((uint)saved.Emergency,PostCheck,lifted,saved.Config(aspectValue),saved);
-        automaticTrial=manual?null:trial;resumeOnUnlock=false;
+        activePad=PadIdentity(selected);resumePad=null;resumeOnUnlock=false;
         manualAttempt=manual?trial:null;
         trial.Start();
     }

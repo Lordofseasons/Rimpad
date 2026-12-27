@@ -1,12 +1,10 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 using System.Linq;
 using System.IO;
 partial class Probe {
     readonly StackPanel padOptions=new(),bindings=new();
-    Button capture;
     UIElement Picker(Binding current,Action<Binding> assign){
         var entries=new[]{"Off","Notes","Screenshot","Desktop","Play / pause","Mute","Task View","Open app or file…","Ctrl + letter"};
         var list=new ComboBox{ItemsSource=entries,SelectedIndex=(int)current.Kind,Width=172,Padding=new Thickness(7),Margin=new Thickness(0,3,8,3)};
@@ -42,36 +40,22 @@ partial class Probe {
         s.ValueChanged+=(_,_)=>{ShowValue();update(s.Value);Change();};ShowValue();
         return Row(Label(name,14,TextInk),s,value);
     }
-    readonly StackPanel calibrationOptions=new(),keyOptions=new();
+    readonly StackPanel calibrationOptions=new(),playbackOptions=new();
     void GeneralSettings(){
         if(generalPage.Children.Count==0){
-            generalPage.Children.Add(Header("Settings",28));generalPage.Children.Add(Guide());
+            generalPage.Children.Add(Header("Settings",28));
+            generalPage.Children.Add(Box(Header("Activation",17), Label("Hold Right Ctrl or the dedicated key mapped to Right Control in Windows. Both work automatically. Lift your finger, then release the key to run a shortcut. Use Left Ctrl for normal mouse shortcuts.",14,TextInk)));
+            generalPage.Children.Add(playbackOptions);
             generalPage.Children.Add(Box(Header("Emergency pause",17),emergency));
-            generalPage.Children.Add(keyOptions);generalPage.Children.Add(Box(Header("Calibration",17),Row(aspect,ratio),calibrationOptions));
+            generalPage.Children.Add(Box(Header("Calibration",17),Row(aspect,ratio),calibrationOptions));
+            generalPage.Children.Add(Guide());
         }
-        keyOptions.Children.Clear();
-        capture=ActionButton(KeyName(draft.Key)+"  •  Change",()=>{
-            if(trial!=null && !trial.Done || practicing)return;
-            capturing=true;capture.Content="Press a key…";capture.Focus();
-        });
-        keyOptions.Children.Add(Box(Header("Activation key",17),Row(capture,ActionButton("Use Copilot",()=>{capturing=false;draft.Key=0;GeneralSettings();Change();})),
-            Label("Choose F6–F8, F13–F22 or F24 without modifiers. Esc cancels. The selected key is reserved while enabled.",13,Quiet)));
-        keyOptions.Children.Add(Box(Header("Playback and startup",17),Range("Seconds per seek step",1,60,1,draft.Seek,x=>draft.Seek=(int)x,"0"),
+        playbackOptions.Children.Clear();
+        playbackOptions.Children.Add(Box(Header("Playback and startup",17),Range("Seconds per seek step",1,60,1,draft.Seek,x=>draft.Seek=(int)x,"0"),
             Check("Start with Windows in the tray and enable gestures",draft.Startup,on=>{draft.Startup=on;Change();})));
-        keyOptions.Children.Add(ActionButton("Reset to defaults",()=>{
+        playbackOptions.Children.Add(ActionButton("Reset to defaults",()=>{
             if(MessageBox.Show(this,"Remove custom gestures and reset all settings on Apply?","Reset Rimpad",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
             var keep=saved;saved=new();LoadDraft();saved=keep;Change();
         }));
-    }
-    void CaptureKey(object sender,KeyEventArgs e){
-        if(!capturing || trial!=null && !trial.Done)return;
-        e.Handled=true;
-        if(e.IsRepeat)return;
-        int k=KeyInterop.VirtualKeyFromKey(e.Key);
-        if(e.Key!=Key.Escape && (Keyboard.Modifiers!=ModifierKeys.None || k==0 || !Profile.Allowed(k))){
-            message.Text="Reserved key. Choose F6–F8, F13–F22 or F24.";return;
-        }
-        if(e.Key!=Key.Escape){draft.Key=k;Change();}
-        capturing=false;capture.Content=KeyName(draft.Key)+"  •  Change";
     }
 }

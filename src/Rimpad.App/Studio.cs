@@ -8,7 +8,7 @@ using System.Windows.Input;
 using Microsoft.Win32;
 using Forms=System.Windows.Forms;
 partial class Probe {
-    bool production,quitting,dirty,loading,capturing;
+    bool production,quitting,dirty,loading;
     Profile saved=new(),draft;
     readonly Preferences store=new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"Rimpad"));
     readonly TextBlock message=Label("",13,Mint),health=Label("",13,Quiet),mode=Label("",14,Mint);
@@ -17,7 +17,6 @@ partial class Probe {
     readonly StackPanel nav=new();
     Button save,revert;
     int page;
-    static string KeyName(int k)=>k==0?"Copilot":"F"+(k-111);
     static TextBlock Header(string text,int size=21){
         var v=Label(text,size,TextInk);v.FontWeight=FontWeights.SemiBold;v.Margin=new Thickness(0,12,0,8);return v;
     }
@@ -37,8 +36,7 @@ partial class Probe {
     }
     void Change(){if(loading)return;dirty=true;drawn=null;message.Text="Unsaved changes • Apply to use them";}
     void Switch(int index){
-        ResetTrail();EndPractice();capturing=false;
-        if(capture!=null)capture.Content=KeyName(draft.Key)+"  •  Change";
+        ResetTrail();EndPractice();
         page=index;if(index==0)SelectZone(picked,slotIndex);
         body.Content=new[]{padPage,gesturePage,generalPage,toolsPage,aboutPage,shortcutsPage,overviewPage}[index];
         body.ScrollToTop();
@@ -58,24 +56,24 @@ partial class Probe {
         record=ActionButton("Record 10 s",()=>{if(recording)EndRecording();else{Clear();recording=true;began=Environment.TickCount64;record.Content="End recording";}});
         replay=ActionButton("Replay",Replay);clear=ActionButton("Delete sample",Clear);
         foreach(var v in new UIElement[]{Header("Diagnostics",28),Label("Optional raw samples stay in memory. Replay never runs actions.",14,Quiet),Row(start,record,replay,clear),trialInfo,status,position,stats,info,details})toolsPage.Children.Add(v);
+        if(production)SetupChecks();
         aboutPage.Children.Add(Header("Rimpad",30));
-        aboutPage.Children.Add(Box(Header("Version 0.8.0-preview.7  •  Windows x64",17),Label("Preview build   /   .NET 10 Desktop\nSettings are stored locally in %AppData%\\Rimpad. No telemetry or network access.",14,Quiet)));
+        aboutPage.Children.Add(Box(Header("Version 0.8.0-preview.12  •  Windows x64",17),Label("Preview build   /   .NET 10 Desktop\nSettings are stored locally in %AppData%\\Rimpad. No telemetry or network access.",14,Quiet)));
         aboutPage.Children.Add(Header("Getting started"));
         aboutPage.Children.Add(Guide());aboutPage.Children.Add(ActionButton("Quit Rimpad",Quit));
         edge.ValueChanged+=(_,_)=>{draft.Edge=edge.Value;edgeLabel.Text=$"Edge width   {edge.Value:P0}    ";Change();};
         ratio.ValueChanged+=(_,_)=>{draft.Aspect=ratio.Value;Resize();Change();};
         emergency.SelectionChanged+=(_,_)=>{draft.Emergency=emergency.SelectedIndex==0?122:121;Change();};
         SizeChanged+=(_,_)=>Resize();
-        PreviewKeyDown+=CaptureKey;
         LoadDraft();message.Text=store.Notice;
         if(production && !saved.Welcomed && !store.Locked){Switch(2);if(store.Notice=="")message.Text="Welcome • Review the guide, then select Apply";}
         if(production)Loaded+=(_,_)=>{if(tray==null){MakeTray();Start();}};
     }
-    UIElement Guide()=>Box(Header("Hold, slide, lift",17),Label("Slide once and lift to check your pad, then choose Enable. Hold the activation key before touching. Lift your finger first, then release the key. For Copilot, leave Windows mapped to Right Control.",14,TextInk),
+    UIElement Guide()=>Box(Header("Hold, slide, lift",17),Label("Slide once and lift to check your pad, then choose Enable. Hold Right Ctrl or the mapped key before touching. Lift your finger first, then release the key.",14,TextInk),
         Label("All mice, clicks and scrolling freeze during a hold. Esc pauses until you enable again or sign in next time. The emergency shortcut requires manual re-enabling. Release the key to restore mouse control. Windows gestures can still trigger.",13,Quiet),
         Label("Close to keep Rimpad in the tray. Use Quit to exit. To start enabled in the tray, slide and lift once, turn on Start with Windows in Settings, then Apply.",13,Quiet));
     void LoadDraft(){
-        loading=true;EndPractice();capturing=false;
+        loading=true;EndPractice();
         draft=Preferences.Clone(saved);
         edge.Value=draft.Edge;ratio.Value=draft.Aspect;manual=!draft.Automatic;emergency.SelectedIndex=draft.Emergency==122?0:1;
         PadSettings();GestureSettings();GeneralSettings();Switch(page);
@@ -83,17 +81,18 @@ partial class Probe {
     }
     bool? switchState;
     void StudioTick(bool live){
-        if(switchState!=(live || startPending)){RefreshSwitch(live || startPending);switchState=live || startPending;}keyValue.Text="Activation key     "+KeyName(draft.Key);
-        toggle.IsEnabled=startPending || live || watching && running && eligible && pads.Count==1 && !recording && !practicing && !capturing && !dirty && !store.Locked;
+        if(switchState!=(live || startPending)){RefreshSwitch(live || startPending);switchState=live || startPending;}
+        toggle.IsEnabled=startPending || live || !sessionLocked && !suspended && watching && running && eligible && pads.Count==1 && !recording && !practicing && !dirty && !store.Locked;
         mode.Text=startPending?"Starting":live?(trial.Recovering?"Resetting":trial.Ready?"Enabled":"Starting"):"Paused";
-        health.Text=startPending?"Checking touchpad and session. Click Starting to pause.":!running?"Connect your pad":pads.Count!=1?"Requires one compatible pad":!watching?"Session alerts unavailable":live && trial.Recovering?"Release the key, slide once and lift":live?"Hold "+KeyName(saved.Key)+" • Esc to pause":trial?.Done==true?trial.Status.Split('|')[0].Trim():!eligible?"Slide one finger and lift":"Touchpad ready";
+        health.Text=startPending?"Checking touchpad and session. Click Starting to pause.":!running?"Connect your pad":pads.Count!=1?"Requires one compatible pad":!watching?"Session alerts unavailable":live && trial.Recovering?"Release the key, slide once and lift":live?"Hold Right Ctrl • Esc to pause":trial?.Done==true?trial.Status.Split('|')[0].Trim():!eligible?"Slide one finger and lift":"Touchpad ready";
         trialInfo.Text=trial?.Status??"Waiting for activation";
         revert.Visibility=dirty?Visibility.Visible:Visibility.Collapsed;
         live|=startPending;
-        save.IsEnabled=!live && !practicing && !capturing && !store.Locked && (dirty || !saved.Welcomed);
+        save.IsEnabled=!live && !practicing && !store.Locked && (dirty || !saved.Welcomed);
         revert.IsEnabled=!live && dirty;
         ratio.IsEnabled=!live && manual;edge.IsEnabled=emergency.IsEnabled=!live;
-        shortcutsPage.IsEnabled=padOptions.IsEnabled=gesturePage.IsEnabled=generalPage.IsEnabled=!live;
+        shortcutsPage.IsEnabled=inspector.IsEnabled=bindings.IsEnabled=gesturePage.IsEnabled=calibrationOptions.IsEnabled=!live;
+        playbackOptions.IsEnabled=!live && !store.Locked && !practicing;
         if(pauseItem!=null){
             pauseItem.Enabled=live || startPending;
             string tip=startPending || live && !trial.Ready?"Rimpad - Starting":live && trial.Recovering?"Rimpad - Release key, slide once and lift":live?"Rimpad - Enabled":"Rimpad - Paused";
@@ -102,7 +101,7 @@ partial class Probe {
         if(practicing && Environment.TickCount64-practiceStart>15000){EndPractice();practiceStatus.Text="Timed out. Start again.";}
     }
     void ApplyDraft(){
-        if(trial!=null && !trial.Done || practicing || capturing)return;
+        if(startPending || trial!=null && !trial.Done || practicing || store.Locked)return;
         draft.Validate();draft.Welcomed=true;
         bool update=saved.Startup!=draft.Startup;
         if(draft.Startup && (update || string.IsNullOrEmpty(draft.StartupPad))){
