@@ -1,85 +1,84 @@
-<img src="assets/Rimpad.png" width="72" alt="Rimpad icon">
+<p align="center"><img src="assets/Rimpad.png" width="80" alt="Rimpad logo"></p>
 
 # Rimpad
 
-Hold a key to turn your Windows Precision Touchpad into a control panel. Slide along an edge to adjust volume, brightness or playback. Tap the top strip to run shortcuts, or draw a gesture in the middle.
+Hold a key and slide along your touchpad to change volume, adjust brightness or skip through a video. Tap the top strip for shortcuts, or draw a gesture in the center. Release the key to use your pointer again.
 
-**Windows 11 x64 | Preview 0.8.0-preview.2 | .NET 10 Desktop included**
+**[Download Preview 7 for Windows 11 x64](https://github.com/Lordofseasons/Rimpad/releases/tag/v0.8.0-preview.7)** · [Installation](#install-and-try-it) · [Controls](#default-controls) · [Report a problem](https://github.com/Lordofseasons/Rimpad/issues)
 
-<p align="center">
-  <img src="docs/images/volume.png" width="232" alt="Windows-style volume control at 62">
-  <img src="docs/images/brightness.png" width="232" alt="Light theme brightness control at 100">
-</p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/pad.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/pad-light.png">
+  <img src="docs/images/pad.png" width="100%" alt="Rimpad Touchpad page with five shortcuts, brightness and volume edges, a seek strip and a check mark drawn in the center">
+</picture>
 
-## See the controls
+*Preview 7 showing a sample gesture. The live trace clears after a short pause. [Dark view](docs/images/pad.png) · [Light view](docs/images/pad-light.png)*
 
-<img src="docs/images/rimpad-demo.gif" width="840" alt="Simulated gestures for volume, brightness, playback and top-row shortcuts">
+## Install and try it
 
-This 12-second simulation uses the Rimpad touchpad map and overlay with a Copilot key mapped to Right Control.
+You need Windows 11 x64 and a compatible Windows Precision Touchpad. The per-user installer includes .NET 10 Desktop.
 
-## Run Rimpad
-
-1. Quit the previous version from the tray and uninstall it from Installed apps. Your settings are retained. If using a portable version with startup enabled, turn off startup there first. Run **Rimpad-0.8.0-preview.2-win-x64-Setup.exe** from the preview package. This unsigned installer can trigger SmartScreen or antivirus warnings. Keep protections enabled. Verify the source and checksum before proceeding.
-2. Install for your own account, then open **Rimpad** from Start. Manual launches open Settings paused. On the tested keyboard, Windows maps the Copilot key to **Right Control**. If your keyboard differs, choose an available activation key in **General**.
-3. Select **Apply**, slide one finger and lift it, then select **Enable**.
-4. Hold your activation key **before** touching the pad. Lift your finger to finish a gesture. Release the key to regain pointer control.
-
-### Start enabled in the system tray
-
-While paused, slide one finger on your pad and lift it. Open **General**, select **Start with Windows in the tray and enable gestures**, then **Apply**. Windows sign-in starts Rimpad without opening Settings. A fresh normal touch and lift clears the contact guard. Double-click the tray icon to reopen Settings. An emergency stop, failed safety check or different pad can leave Rimpad paused. Check Diagnostics and enable manually after resolving the issue.
+1. **Upgrading?** Quit Rimpad from the tray and uninstall the old version in **Settings → Apps → Installed apps**. Your settings and gesture examples are retained. Disable startup in any portable copy before switching.
+2. Download **Rimpad-0.8.0-preview.7-win-x64-Setup.exe** and **SHA256SUMS.txt** from [release assets](https://github.com/Lordofseasons/Rimpad/releases/tag/v0.8.0-preview.7). The installer is unsigned. [Check the checksum](docs/INSTALL.md#verify-the-download) and keep Windows security protections enabled.
+3. Run Setup and open Rimpad from Start. Manual launches start paused. Pick an activation key in **Settings** and select **Apply**. For Copilot, set the Windows Copilot key action to **Right control**.
+4. Slide one finger on the touchpad and lift it. Turn on the switch in the top right.
+5. Hold the activation key **before** touching the pad. Slide up the right edge to raise the volume, lift your finger, then release the key.
 
 > [!IMPORTANT]
-> During activation, Rimpad suppresses physical mouse movement, clicks and scrolling, including external mice. There is no hold timeout. **Esc** or **Ctrl+Alt+F11** pauses Rimpad by default. Test the emergency shortcut first. Some native Windows gestures can still trigger.
+> While you hold the key, Rimpad blocks physical mouse movement, clicks and scrolling, including external mice. There is no hold timeout. Release the key to restore pointer control. **Esc** pauses for the session. **Ctrl+Alt+F11** is the default emergency stop and requires manual reactivation. Test both. Some Windows gestures can still trigger.
 
 ## Default controls
 
-| Touchpad area | Gesture | Result |
+| Area | Gesture | Action |
 | --- | --- | --- |
-| Left edge | Slide up or down | Adjust built-in display brightness |
-| Right edge | Slide up or down | Adjust system volume |
+| Left edge | Slide up or down | Built-in display brightness |
+| Right edge | Slide up or down | System volume |
 | Bottom edge | Slide left or right | Seek backward or forward in a supported player |
-| Top strip | Tap, or slide and lift inside the strip | Notes, Screenshot, Desktop, Play/Pause or Mute |
+| Top strip | Tap a shortcut | Notes, Screenshot, Desktop, Play/Pause or Mute |
 | Center | Draw a clockwise circle | Task View |
 | Center | Draw a check mark | Screenshot |
 
-<p align="center"><img src="docs/images/buttons.png" width="292" alt="Top-row shortcuts with Screenshot selected"></p>
+<p align="center">
+  <img src="docs/images/volume.png" width="232" alt="Volume popup at 62 percent">
+  <img src="docs/images/brightness.png" width="232" alt="Brightness popup at 100 percent">
+</p>
 
-Desktop, Task View and custom keyboard shortcuts wait for key release. A single center drawing is limited to eight seconds. You can make several gestures in one hold.
+Desktop, Task View and keyboard shortcuts wait for key release. Each center drawing has an eight-second limit. You can make several gestures in one hold.
 
-## Customize your pad
+## Customize your touchpad
 
-Pause before editing. On **Pad**, adjust edge width, sensitivity and the five buttons. On **Gestures**, add a name, record at least three examples and assign an action. Use **Try them** to check recognition without executing commands. Select **Apply** to save.
+Select a zone on **Touchpad** to inspect it. Pause to edit, then choose **Apply** and turn Rimpad back on.
 
-<img src="docs/images/pad.png" width="760" alt="Rimpad settings showing the live touchpad map, five zones and button assignments">
+- **Touchpad** controls the shared edge width, enabled zones and sensitivity.
+- **Shortcuts** assigns the five top buttons. Selecting a button on the map opens its settings without running the action.
+- **Gestures** lets you name a gesture, record at least three examples and assign an action. Select **Try them** to practice without running commands.
 
 <details>
-<summary>Preview the gesture editor</summary>
+<summary>View the gesture editor</summary>
 
-<img src="docs/images/gestures.png" width="760" alt="Practice panel, new gesture form and built-in gesture list">
+<img src="docs/images/gestures.png" width="100%" alt="Gesture practice, recording and action assignment in Preview 7">
 
 </details>
 
-Closing settings leaves Rimpad in the system tray. Use **Pause**, **Settings** or **Quit** there. Optional sign-in starts in the tray with gestures enabled when safety checks pass. To uninstall, quit from the tray and use **Settings > Apps > Installed apps > Rimpad > Uninstall**. This preserves settings and training examples. Uninstall before installing a newer preview.
+## Start enabled in the tray
 
-## Compatibility and privacy
+While paused, slide one finger and lift it. In **Settings**, select **Start with Windows in the tray and enable gestures** and click **Apply**. Turn Rimpad on once. After reinstalling, check this option again.
 
-- Rimpad uses Windows Raw Input, low-level keyboard and mouse hooks, Core Audio, WMI and Windows media sessions. Hardware and player support vary. Desktop shortcuts may fail over elevated apps.
-- Settings and normalized training examples are saved in `%AppData%\Rimpad\settings.json`. Backups can include file paths. Diagnostic touch samples are optional and stay in memory.
-- Rimpad does not log typed text or send telemetry. Only assign apps and files you trust.
-- For a bug report, include your Windows version, touchpad model, steps to reproduce and expected result. Remove personal paths and unrelated content from screenshots.
+At sign-in, Rimpad starts in the tray and checks that the saved touchpad is connected. Opening Settings during startup no longer cancels activation. Double-click the tray icon to reopen the window. Closing it keeps Rimpad running. Choose **Quit** in the tray menu to exit.
+
+If Rimpad stays paused, open **Diagnostics** and check the last session event and stop reason. A different touchpad, an emergency stop or a failed safety check can require manual activation. After a low-confidence touch, release the key, lift all fingers and make one normal slide and lift before trying again.
+
+## Privacy and compatibility
+
+- Settings and trained gestures stay in `%AppData%\Rimpad\settings.json`. Backups can include file paths. Optional diagnostic touch samples stay in memory.
+- Rimpad uses Windows Raw Input and keyboard and mouse hooks. It does not log typed text or send telemetry. Only assign files and apps you trust.
+- Brightness and seeking depend on hardware and media player support. Desktop shortcuts may fail over elevated apps.
+- When reporting a problem, include the Windows version, touchpad model and steps to reproduce. Remove personal paths and unrelated content from screenshots.
 
 ## Development
 
-Read the [quality report](docs/QA.md) for measurements and outstanding hardware checks. See [Build and test](docs/BUILD.md) for prerequisites and verification. The project uses C# and WPF with a small C++/WinRT helper. The installer bundles an app-local .NET 10 Desktop runtime. See [installation checks](docs/INSTALL.md).
-
-| Folder | Purpose |
-| --- | --- |
-| `src/Rimpad.Core` | Contact state, gesture matching, calibration and settings |
-| `src/Rimpad.Windows` | Touchpad input, hooks and system actions |
-| `src/Rimpad.App` | Settings, gesture editor, overlay and tray |
-| `src/Rimpad.Diagnostics` | Application entry point, device diagnostics and pad preview |
-| `tests` | Local regression tests |
+Rimpad uses C# and WPF with a C++/WinRT helper. See [Build and test](docs/BUILD.md), [installer verification](docs/INSTALL.md) and [test coverage](docs/QA.md).
 
 ## License
 
-[All rights reserved](LICENSE) for Rimpad. No open-source license is granted. The [Microsoft .NET license notice](docs/DotNet-MIT.txt) applies to the bundled .NET components.
+[All rights reserved](LICENSE). No open-source license is granted. The [Microsoft .NET license notice](docs/DotNet-MIT.txt) applies to the bundled .NET components.
