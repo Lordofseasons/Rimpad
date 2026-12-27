@@ -1,3 +1,15 @@
+# Preview 7 startup and UI
+
+Opening Settings and late desktop-ready events preserve a pending sign-in. Locking releases input. Unlock can retry an unused automatic start after the device and safety checks pass. The app keeps explicit pauses and emergency stops. The Touchpad map shares zone geometry with the gesture engine. Preview strokes are bounded to 512 samples and cleared after inactivity.
+
+# Preview 4 touch confidence
+
+The field report showed 80 errors with Low confidence as the latest reason. The live parser now rejects the whole affected frame and reports it separately. The hook thread resets the gesture and denies stale actions using a stream counter. Pointer suppression stops until an explicit all-up frame and a fresh activation. No timeout counts as a lift. Structural failures, incomplete frames, overflow and emergency stops retain their shutdown behavior. The test suite exercises an 80-report synthetic burst with the target HID descriptor and cancellation during an active stroke. Live reproduction remains pending.
+
+# Preview 3 startup fix
+
+The old startup-paused marker carries no cause. A successful manual Enable clears it. Ordinary Esc and tray pause apply to the current session. A registered emergency stop or input fault still requires manual recovery. Sign-in waits up to 30 seconds for a stable device, session events and released controls. No startup retries after interception begins. No live startup or shortcut test was possible in the restricted build session. See BUILD.md and INSTALL.md.
+
 # Preview 2 build decisions
 
 - Windows sign-in uses a quoted HKCU Run command with --startup. Manual launch shows Settings. The launcher only forwards known switches. Legacy entries remain removable. Setup preserves the profile and requires the old installation to be removed first.
