@@ -32,7 +32,7 @@ partial class Probe {
         void Cycle(int index){
             int stamp=index*1000;
             void Key(int k,bool down)=>keys.Route(state,k,down,false,false,stamp);
-            Key(91,true);Key(160,true);Key(TrialKeys.F23,true);
+            Key(Profile.RightCtrl,true);
             if(!state.Suppress)throw new Exception("Arm failed");
             int kind=index%6;
             for(int j=0;j<=60;j++){
@@ -53,7 +53,7 @@ partial class Probe {
                 if(match.Name!=(kind==4?"Circle":"Tick"))throw new Exception("Unexpected recognition");
                 recognized++;
             }
-            Key(TrialKeys.F23,false);Key(160,false);Key(91,false);
+            Key(Profile.RightCtrl,false);
             if(state.Suppress || state.State!=Mode.Idle || keys.Armed)throw new Exception("Release failed");
             cycles++;
         }

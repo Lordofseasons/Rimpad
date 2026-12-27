@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Windows.Input;
 using System.Linq;
 using System.Windows;
 using System.Windows.Media;
@@ -43,9 +44,9 @@ partial class Probe {
         }finally{File.Delete(pausePath);}
         startPending=true;
         StudioTick(false);
-        check(IsVisible && startPending && mode.Text=="Starting" && !padOptions.IsEnabled,"visible settings show startup progress");
+        check(IsVisible && startPending && mode.Text=="Starting" && !inspector.IsEnabled && !edge.IsEnabled && !bindings.IsEnabled && !playbackOptions.IsEnabled,"visible settings show startup progress");
         Toggle();StudioTick(false);
-        check(!startPending && mode.Text=="Paused" && padOptions.IsEnabled,"explicit pause cancels pending startup");
+        check(!startPending && mode.Text=="Paused" && inspector.IsEnabled && bindings.IsEnabled && edge.IsEnabled && playbackOptions.IsEnabled,"explicit pause cancels pending startup");
         var hidden=new Probe();
         bool shown=false;hidden.IsVisibleChanged+=(_,_)=>shown|=hidden.IsVisible;
         check(hidden.BeginTraySession() && hidden.hwnd!=IntPtr.Zero && hidden.tray!=null && !shown && !hidden.IsVisible,"hidden window has handle and tray without showing");
@@ -54,7 +55,7 @@ partial class Probe {
             hidden.SessionNotice(code);
             check(hidden.startPending && hidden.running,"startup survives "+SessionName(code));
         }
-        hidden.saved.Startup=hidden.saved.Welcomed=true;
+        hidden.saved.Startup=hidden.saved.Welcomed=true;hidden.saved.StartupPad="pad";
         hidden.SessionNotice(7);
         check(!hidden.running && !hidden.startPending && hidden.resumeOnUnlock,"lock releases input during login");
         hidden.SessionNotice(15);
@@ -68,17 +69,35 @@ partial class Probe {
             hidden.startPending=true;hidden.SessionNotice(code);hidden.SessionNotice(8);
             check(!hidden.startPending && !hidden.resumeOnUnlock,"no restart after session interruption "+code);
         }
-        check(CanResumeLogin(false,true,false,true,null),"unused auto-start can recover from login lock");
-        check(!CanResumeLogin(false,true,true,true,null),"used session stays stopped after lock");
-        check(!CanResumeLogin(false,false,false,true,null),"manual session stays stopped after lock");
-        foreach(string why in new[]{"Paused",Freeze.EscapePause,"Emergency stop","Invalid report","Keyboard fault"})
-            check(!CanResumeLogin(false,true,false,true,why),"unlock respects "+why);
-        var simulated=new Freeze(122,PostCheck,false,new Calibration());
-        hidden.automaticTrial=hidden.trial=simulated;
-        foreach(int code in new[]{5,15,8,1})hidden.SessionNotice(code);
-        check(!simulated.Stopping,"late sign-in events do not stop prepared controls");
-        hidden.SessionNotice(7);hidden.SessionNotice(8);
-        check(simulated.StopReason==LockStop && hidden.startPending,"lock stops old controls before retry");
+        check(TrustedStartup(new Profile{Welcomed=true},false,true,1,"pad",false,"pad"),"manual session resumes on matching device without sign-in opt-in");
+        check(!TrustedStartup(login,false,true,1,"other",false,"pad"),"resume rejects device change");
+        check(!TrustedStartup(login,false,true,1,"pad",true,"pad"),"resume rejects fault marker");
+        hidden.saved.Startup=false;hidden.activePad="pad";
+        foreach(bool sleepFirst in new[]{true,false}){
+            var simulated=hidden.trial=Freeze.EnabledFixture();
+            foreach(int code in new[]{5,15,8,1})hidden.SessionNotice(code);
+            check(!simulated.Stopping,"late sign-in events leave active controls alone");
+            if(sleepFirst)hidden.PowerNotice(4);
+            hidden.SessionNotice(7);hidden.SessionNotice(7);
+            if(!sleepFirst)hidden.PowerNotice(4);
+            check(simulated.Stopping && hidden.resumeOnUnlock && !hidden.startPending,"lock and suspend release active controls once");
+            hidden.PowerNotice(18);hidden.PowerNotice(7);
+            check(!hidden.startPending,"wake while locked stays stopped");
+            hidden.SessionNotice(8);
+            check(hidden.startPending && hidden.resumePad=="pad" && !hidden.saved.Startup,"unlock requests checks without changing startup");
+            hidden.Toggle();hidden.SessionNotice(8);hidden.PowerNotice(7);
+            check(!hidden.startPending,"cancelled resume stays paused");
+        }
+        hidden.trial=Freeze.EnabledFixture();hidden.PowerNotice(4);hidden.PowerNotice(18);
+        check(!hidden.startPending && hidden.resumeOnUnlock,"background wake cannot enable");
+        hidden.PowerNotice(7);
+        check(hidden.startPending && !hidden.suspended,"interactive wake requests checks");
+        hidden.Toggle();
+        foreach(string why in new[]{"Paused","Stopped",Freeze.EscapePause,"Emergency stop","Invalid report","Keyboard fault"}){
+            hidden.trial=Freeze.EnabledFixture();hidden.trial.Stop(why);
+            hidden.SessionNotice(7);hidden.PowerNotice(4);hidden.PowerNotice(7);hidden.SessionNotice(8);
+            check(!hidden.startPending && !hidden.resumeOnUnlock && hidden.trial.StopReason==why,"wake and unlock respect "+why);
+        }
         hidden.trial=null;hidden.startPending=false;
         hidden.Quit();
         check(!shown && hidden.tray==null,"hidden quit disposes tray without flashing");
@@ -160,6 +179,7 @@ partial class Probe {
         Track(new Pt(.5,.5),2001);Switch(1);check(trail.Count==0,"navigation clears preview");
         SyncTheme();Switch(0);LoadDraft();LoadDraft();check(!dirty && !practicing,"reset editor and pages");
         draft.Edge=.2;Change();StudioTick(false);check(!toggle.IsEnabled && saved.Edge==.12,"unsaved settings isolated");LoadDraft();
+        check(keyValue.Text.EndsWith("Right Ctrl") && keyValue.IsEnabled,"fixed activation label");
         var custom=new Pattern("Angle",true,new(Command.Mute),new());
         practiceStart=Environment.TickCount64;practiceAspect=1.55;
         practiceSafety=new();practiceEngine=new(new Calibration(practiceAspect));training=custom;practicing=true;
@@ -181,13 +201,26 @@ static class ProfileTests {
         check(Indicator.Place(-600,0,0,150,480,76,2)==(-600,0,600,150),"small monitor work area");
         var dir=Directory.CreateTempSubdirectory("Rimpad-tests-");
         try{
+            var clock=new DateTime(2026,12,27,0,0,0,DateTimeKind.Utc);
+            var trace=new ReleaseCheck(dir.FullName,()=>clock);
+            check(!trace.Active,"stability check default off");
+            trace.Start();trace.Sample("begin","enabled",true,1);trace.Flush();
+            clock=clock.AddHours(24);
+            trace=new ReleaseCheck(dir.FullName,()=>clock);
+            check(trace.Active,"opt-in survives restart");
+            trace.Sample("sign-in","checking",false,0);trace.Flush();
+            clock=clock.AddHours(24);trace.Sample("sample","enabled",false,8);trace.Flush();
+            var rows=File.ReadAllLines(dir.GetFiles("*.csv").Single().FullName);
+            check(!trace.Active && rows.Length==3 && rows.All(r=>r.Split(',').Length==12),"check expires after 48 hours and emits only aggregate columns");
+            trace.Start();trace.Stop();
+            check(!new ReleaseCheck(dir.FullName,()=>clock).Active,"stop prevents future logging");
             var store=new Preferences(dir.FullName);
             var file=Path.Combine(dir.FullName,"settings.json");
             var p=store.Load();p.Validate();
-            check(p.Emergency==122 && p.Key==0 && !p.Startup && !p.Gestures[2].Enabled,"safe defaults");
+            check(p.Emergency==122 && Profile.RightCtrl==163 && !p.Startup && !p.Gestures[2].Enabled,"safe defaults");
             store.Save(p);
             var previous=File.ReadAllText(file);
-            p.Edge=.18;p.Sensitivity=1.4;p.Seek=8;p.Key=117;
+            p.Edge=.18;p.Sensitivity=1.4;p.Seek=8;
             p.Buttons[2]=new(Command.Chord,"C");
             Pt[] path={new(.28,.25),new(.28,.73),new(.65,.73)};
             var a=Shapes.Normalize(path,1.55);
@@ -196,7 +229,16 @@ static class ProfileTests {
             check(File.ReadAllText(file+".bak")==previous,"last known good backup");
             File.WriteAllText(file+".partial.tmp","{");
             var loaded=new Preferences(dir.FullName).Load();
-            check(loaded.Edge==.18 && loaded.Seek==8 && loaded.Key==117 && loaded.Buttons[2].Target=="C","restart ignores interrupted temp save");
+            check(loaded.Edge==.18 && loaded.Seek==8 && loaded.Buttons[2].Target=="C","restart ignores interrupted temp save");
+            foreach(int previousKey in new[]{0,93,117,163,164,135}){
+                string legacy=File.ReadAllText(file).Insert(1,"\"key\":"+previousKey+",");
+                File.WriteAllText(file,legacy);
+                var reader=new Preferences(dir.FullName);
+                var migrated=reader.Load();
+                check(migrated.Gestures.Count==4 && migrated.Seek==8 && migrated.Buttons[2].Target=="C","legacy settings retained "+previousKey);
+                reader.Save(migrated);
+                check(!File.ReadAllText(file).Contains("\"key\""),"obsolete key removed "+previousKey);
+            }
             var m=new Commit(new(Zone.Middle,"",-1,path,true),1.55,()=>true,null,loaded);
             check(m.Map(out _).Kind==Command.Mute,"custom shape after restart");
             loaded.Gestures[3]=g with{Enabled=false};
@@ -211,7 +253,6 @@ static class ProfileTests {
             }
             Reject(b=>b.Gestures[3].Examples.RemoveAt(0),"three examples required");
             Reject(b=>b.Gestures[3]=g with{Name="Circle"},"duplicate gesture");
-            Reject(b=>b.Key=123,"F12 reserved");
             Reject(b=>b.Emergency=0,"invalid emergency");
             Reject(b=>b.Sensitivity=5,"invalid sensitivity");
             Reject(b=>b.Seek=0,"invalid seek");
@@ -230,11 +271,6 @@ static class ProfileTests {
             var e=new PadEngine(p.Config(1.55));e.Begin(new(.5,.95),1);e.Move(new(.58,.95),2,true);
             check(e.Offset==8,"configured seek step");
             e.Begin(new(.96,.6),4);e.Move(new(.96,.5),5,true);check(e.Offset==17,"configured gain");
-            var keys=new TrialKeys(117);
-            check(!keys.Input(117,true,true,false) && !keys.Armed,"injected alternate key ignored");
-            check(keys.Input(117,true,false,false) && keys.Input(117,true,false,false) && keys.Epoch==1,"alternate activation no repeat");
-            check(!keys.Input(67,true,false,false) && keys.Bypass && !keys.Armed && keys.Input(117,false,false,false),"alternate shortcut bypass");
-            check(!keys.Input(117,true,false,true) && !keys.Armed,"alternate modifier conflict");
             Shortcut.Key[] sent=null;
             var r=Shortcut.Run(Command.Chord,()=>true,()=>true,k=>{sent=k;return 4;},()=>{},67);
             check(r.State==Outcome.Success && sent.Select(k=>(int)k.vk).SequenceEqual(new[]{17,67,67,17}),"custom shortcut balanced");

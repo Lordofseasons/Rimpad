@@ -87,30 +87,45 @@ static class ActionTests {
         Stroke Create()=>new Stroke(Zone.Top,()=>Volatile.Read(ref version)==1){
             Selection=new Commit(new(Zone.Top,"",2,null,true),1.55,()=>Volatile.Read(ref released)==1)};
         var s=Create();loop.Submit(s,0,true);
-        check(SpinWait.SpinUntil(()=>s.Status.Text.StartsWith("Release"),1500) && fake.Count==0,"wait for Copilot release");
+        check(SpinWait.SpinUntil(()=>s.Status.Text.StartsWith("Release"),1500) && fake.Count==0,"wait for Right Ctrl release");
         Interlocked.Exchange(ref version,2);
         check(SpinWait.SpinUntil(()=>s.Closed,1500) && fake.Count==0,"superseded action cancelled");
         version=1;s=Create();loop.Submit(s,0,true);loop.Submit(s,0,true);
         Interlocked.Exchange(ref released,1);
         check(SpinWait.SpinUntil(()=>s.Closed,1500) && fake.Count==1,"one action per lift");
-        foreach(int win in new[]{91,92})foreach(int shift in new[]{160,161}){
-            int[] chord={win,shift,TrialKeys.F23};
+        {
+            const int mod=Profile.RightCtrl;
+            released=0;int before=fake.Count;
+            var held=new Stroke(Zone.Top,()=>true){
+                Selection=new Commit(new(Zone.Top,"",0,null,true),1.55,()=>Volatile.Read(ref released)==1,null,new Profile())};
+            loop.Submit(held,0,true);
+            check(SpinWait.SpinUntil(()=>held.Status.Text.StartsWith("Release"),1500) && fake.Count==before,"defer Notes while modifier held "+mod);
+            Interlocked.Exchange(ref released,1);
+            check(SpinWait.SpinUntil(()=>held.Closed,1500) && fake.Count==before+1,"dispatch once on release "+mod);
+        }
+        {
             var keys=new TrialKeys();
             var safety=new InputSafety();safety.Enable(true);
             void Key(int vk,bool down){
                 if(keys.InterruptsSelection(vk,down))Interlocked.Increment(ref version);
                 keys.Route(safety,vk,down,false,false,1);
-                Volatile.Write(ref released,keys.Armed?0:1);
+                Volatile.Write(ref released,keys.Released?1:0);
             }
-            foreach(int vk in chord)Key(vk,true);
+            Key(91,true);Key(160,true);Key(134,true);
+            version=1;int prior=fake.Count;
+            s=Create();loop.Submit(s,0,true);Key(134,false);
+            check(SpinWait.SpinUntil(()=>s.Status.Text.StartsWith("Release"),1500) && fake.Count==prior,"shortcut waits for remaining modifiers");
+            Key(160,false);Key(91,false);
+            check(SpinWait.SpinUntil(()=>s.Closed,1500) && fake.Count==prior+1,"one shortcut after dedicated key release");
+            Key(Profile.RightCtrl,true);
             version=1;
             int count=fake.Count;
             s=Create();loop.Submit(s,0,true);
-            for(int i=0;i<20;i++)foreach(int vk in chord)Key(vk,true);
-            check(version==1 && keys.Armed && fake.Count==count,"repeating chord preserves pending Desktop");
-            foreach(int vk in chord.Reverse())Key(vk,false);
+            for(int i=0;i<20;i++)Key(Profile.RightCtrl,true);
+            check(version==1 && keys.Armed && fake.Count==count,"repeating Right Ctrl preserves pending Desktop");
+            Key(Profile.RightCtrl,false);
             check(SpinWait.SpinUntil(()=>s.Closed,1500) && fake.Count==count+1,"Desktop once after release");
-            foreach(int vk in chord)Key(vk,true);
+            Key(Profile.RightCtrl,true);
             version=1;s=Create();loop.Submit(s,0,true);
             Key(69,true);
             check(SpinWait.SpinUntil(()=>s.Closed,1500) && fake.Count==count+1 && keys.Bypass,"real shortcut cancels pending Desktop");

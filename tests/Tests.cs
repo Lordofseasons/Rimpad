@@ -51,30 +51,25 @@ class Tests {
             SafetyTests.Run(Check);GestureTests.Run(Check);
             var keys=new TrialKeys();
             bool Key(int k,bool down=true,bool inject=false,bool conflict=false)=>keys.Input(k,down,inject,conflict);
-            const int copilot=TrialKeys.F23;
-            Check(!Key(91) && !keys.Armed && !Key(91,false),"plain Win passes");
-            Check(!Key(copilot) && !keys.Armed && !Key(copilot,false),"plain F23 passes");
-            Key(91);Key(160);
-            Check(!keys.Armed && !Key(copilot,true,true) && !keys.Armed,"injected F23 ignored");
-            Check(Key(copilot) && keys.Armed,"Copilot chord");
-            Check(Key(copilot) && keys.Epoch==1,"repeat filtered");
-            Check(keys.Matches(true,true) && !keys.Matches(false,true) && !keys.Matches(true,false),"missing modifier detection");
-            Check(Key(copilot,false) && !keys.Armed,"F23 up ends hold");
-            Key(160,false);Key(91,false);
-            Key(161);Key(92);
-            Check(Key(copilot) && keys.Armed,"reverse modifier order");
-            Check(!Key(92,false) && !keys.Armed && Key(copilot,false),"modifier first release");
-            Key(161,false);
-            Key(91);Key(160);Key(copilot);
+            const int ctrl=Profile.RightCtrl;
+            for(int k=1;k<256;k++){
+                if(k==ctrl)continue;
+                Check(!Key(k) && !keys.Armed && !Key(k,false),"non-activation VK "+k);
+            }
+            Key(91);Key(160);Key(134);
+            Check(keys.Armed && keys.Epoch==1,"dedicated key sequence accepted");
+            Key(134,false);Key(160,false);Key(91,false);
+            Check(!Key(ctrl,true,true) && !keys.Armed,"injected modifier ignored");
+            Check(!Key(ctrl) && keys.Armed && !Key(ctrl) && keys.Epoch==2,"Right Ctrl pass-through and repeat");
             Check(!Key(69) && keys.Bypass && !keys.Armed,"unrelated shortcut bypass");
-            Check(Key(copilot) && !keys.Armed,"repeat cannot rearm");
-            Key(copilot,false);Key(160,false);Key(91,false);
-            Key(91);Key(160);Check(!Key(copilot,true,false,true) && !keys.Armed,"conflict");
-            Key(copilot,false);Key(160,false);Key(91,false);
+            Check(!Key(ctrl) && !keys.Armed,"repeat cannot rearm");
+            Key(ctrl,false);
+            Check(!Key(ctrl,true,false,true) && !keys.Armed,"conflict");
+            Key(ctrl,false);
             Key(91);Check(!Key(68) && !keys.Armed,"Win+D");Key(91,false);
             Key(91);Check(!Key(69) && !keys.Armed,"Win+E");Key(91,false);
             int token=keys.Epoch;
-            for(int i=0;i<100;i++){Key(91);Key(160);Key(copilot);Key(copilot,false);Key(160,false);Key(91,false);}
+            for(int i=0;i<100;i++){Key(ctrl);Key(ctrl,false);}
             Check(!keys.Armed && keys.Epoch==token+100,"100 simulated cycles");
             Check(IntPtr.Size==8 && Marshal.SizeOf<Win.Reg>()==16 && Marshal.SizeOf<Win.Entry>()==16,"x64 ABI");
             var f=new Field(1,1,2,48,48,false,12,-2048,2047,17,15,0,140);
