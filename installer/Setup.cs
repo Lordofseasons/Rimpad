@@ -7,12 +7,12 @@ using System.Windows.Forms;
 using System.Threading;
 using System.Diagnostics;
 using Microsoft.Win32;
-[assembly:AssemblyVersion("0.8.0.2")]
+[assembly:AssemblyVersion("0.8.0.7")]
 [assembly:System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly:AssemblyProduct("Rimpad")]
 [assembly:AssemblyCompany("Lordofseasons")]
 partial class Setup {
- const string Name="Rimpad", Version="0.8.0-preview.2";
+ const string Name="Rimpad", Version="0.8.0-preview.7";
  const string Reg=@"Software\Microsoft\Windows\CurrentVersion\Uninstall\Rimpad";
  const string Run=@"Software\Microsoft\Windows\CurrentVersion\Run";
  static string root,link;
@@ -142,7 +142,7 @@ partial class Setup {
     if(MessageBox.Show("Remove Rimpad and its startup entry? Your saved settings and gestures will be kept.",Name,MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return 0;
     Remove();MessageBox.Show("Rimpad was removed.",Name);
 #else
-    if(MessageBox.Show("Install Rimpad "+Version+" for your Windows account?\n\n"+root+"\n\nIncludes .NET 10 Desktop and a Start menu shortcut. Enable silent sign-in under General. No administrator privileges required.","Rimpad Setup",MessageBoxButtons.OKCancel,MessageBoxIcon.Information)!=DialogResult.OK)return 0;
+    if(MessageBox.Show("Install Rimpad "+Version+" for your Windows account?\n\n"+root+"\n\nIncludes .NET 10 Desktop and a Start menu shortcut. Enable silent sign-in under Settings. No administrator privileges required.","Rimpad Setup",MessageBoxButtons.OKCancel,MessageBoxIcon.Information)!=DialogResult.OK)return 0;
     Install();
     if(MessageBox.Show("Installation complete. Open Rimpad now?",Name,MessageBoxButtons.YesNo,MessageBoxIcon.Information)==DialogResult.Yes)Process.Start(App);
 #endif
