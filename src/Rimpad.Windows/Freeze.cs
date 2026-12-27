@@ -5,65 +5,51 @@ using System.Runtime.InteropServices;
 // The hook loop alone owns this state. No keyboard events are stored.
 sealed class TrialKeys {
     public const int F23=0x86;
-    int modifiers;
-    readonly int alternate;
-    public TrialKeys(int key=0){alternate=key;}
-    bool claimed,held,disqualified;
+    const int Ctrl=16,Function=32;
+    static int Bit(int vk)=>vk switch{91=>1,92=>2,160 or 16=>4,161=>8,Profile.RightCtrl=>Ctrl,F23=>Function,_=>0};
+    volatile int held;
+    bool blocked,claimed;
+    public bool Released=>held==0;
     public bool Armed {get;private set;}
     public int Epoch {get;private set;}
     public bool Bypass {get;private set;}
-    public int Unmatched;
-    static int Modifier(int key)=>key switch{91=>1,92=>2,160=>4,161=>8,16=>4,_=>0};
-    // Check before Input mutates the physical state. The chord's modifier
-    // repeats must not invalidate a committed lift while waiting for key-up.
-    public bool InterruptsSelection(int key,bool down)=>
-        down && !(Armed && (alternate!=0?key==alternate:key==F23 || (modifiers&Modifier(key))!=0));
+    public bool InterruptsSelection(int key,bool down)=>down && !(Armed && (held&Bit(key))!=0);
+    public bool Matches(bool ctrl,bool win,bool shift)=>!Armed || (claimed?win && shift:ctrl);
     public bool Input(int key,bool down,bool injected,bool conflict){
         if(injected)return false;
-        if(alternate!=0){
-            if(key==alternate){
-                if(!down){bool eat=claimed;held=claimed=Armed=Bypass=false;return eat;}
-                if(held)return claimed;
-                held=true;
-                if(conflict)return false;
-                Armed=claimed=true;Epoch++;return true;
-            }
-            if(down && Armed){Armed=false;Bypass=true;}
+        int bit=Bit(key);
+        if(!down){
+            if((held&bit)==0)return false;
+            bool consume=bit==Function && claimed;
+            if(consume)claimed=false;
+            if(Armed){Armed=false;blocked=true;}
+            held&=~bit;
+            if(held==0)blocked=Bypass=false;
+            return consume;
+        }
+        // Preserve the original disposition of repeats and the matching F23 release.
+        if((held&bit)!=0)return bit==Function && claimed;
+        int prior=held;
+        held|=bit;
+        if(Armed){
+            Armed=false;blocked=Bypass=true;
             return false;
         }
-        int bit=Modifier(key);
-        if(key==F23){
-            if(!down){
-                bool eat=claimed;
-                held=claimed=Armed=Bypass=false;
-                if(modifiers==0)disqualified=false;
-                return eat;
-            }
-            if(held)return claimed;
-            held=true;
-            if(disqualified || conflict || modifiers is not (5 or 6 or 9 or 10)){
-                Unmatched++;return false;
-            }
-            claimed=Armed=true;Bypass=false;Epoch++;
-            return true;
+        if(blocked)return false;
+        if(bit==Ctrl || bit==Function){
+            bool valid=bit==Ctrl?prior==0:prior is 5 or 6 or 9 or 10;
+            if(!valid || conflict){blocked=true;return false;}
+            claimed=bit==Function;
+            Armed=true;Epoch++;
+            return claimed;
         }
-        if(bit!=0){
-            if(down && (modifiers&bit)!=0)return false;
-            if(down)modifiers|=bit;else modifiers&=~bit;
-            if(Armed){Armed=false;Bypass=down;}
-            if(modifiers==0 && !held)disqualified=false;
-        }else if(down && (modifiers!=0 || held)){
-            disqualified=true;
-            if(Armed){Armed=false;Bypass=true;}
-        }
+        if(held!=0 && (bit==0 || (held&3)==3 || (held&12)==12))blocked=true;
         return false;
     }
     public void CancelForRecovery(){
-        // Preserve ownership of the original key-up and block auto-repeat.
         Armed=Bypass=false;
-        disqualified=held || modifiers!=0;
+        blocked=held!=0;
     }
-    public bool Matches(bool win,bool shift)=>!Armed || win && shift;
     public bool Route(InputSafety safety,int vk,bool down,bool injected,bool conflict,int stamp){
         bool was=Armed;
         bool eat=Input(vk,down,injected,conflict);
@@ -165,7 +151,7 @@ sealed partial class Freeze {
     public bool Stopping=>Volatile.Read(ref reason)!=null;
     public Preview View=>engine.View;
     public Freeze(uint hotkey,Action<Action> enqueue,bool clear,Calibration settings,Profile options=null){
-        profile=options??new Profile();keys=new TrialKeys(profile.Key);
+        profile=options??new Profile();keys=new TrialKeys();
         engine=new PadEngine(settings);
         aspect=settings.Aspect;
         clearAtStart=clear;
@@ -175,6 +161,7 @@ sealed partial class Freeze {
     }
     internal bool HasActivated=>keys.Epoch!=0;
     public bool Done=>done;
+    internal int CompletedLifts=>safety.Completed;
     internal const string EscapePause="Esc - paused for this session";
     internal bool Ready=>ready && !Stopping && !done;
     internal string StopReason=>Volatile.Read(ref reason);
@@ -182,7 +169,7 @@ sealed partial class Freeze {
         why!=EscapePause && why!="Session ending" && !why.StartsWith("Session changed") &&
         why!="Devices changed" && why!=BusyAtStart;
     internal const string BusyAtStart="Release modifiers and mouse buttons, then retry";
-    internal static bool Busy(int key)=>Down(91)||Down(92)||Down(TrialKeys.F23)||Conflict() || key!=0 && Down(key);
+    internal static bool Busy()=>Down(TrialKeys.F23)||Down(91)||Down(92)||Conflict()||Down(Profile.RightCtrl);
     internal static string CheckShortcut(uint code){
         if(!RegisterHotKey(IntPtr.Zero,EscapeId,0x4003,code))return Win.Error().ToString();
         return UnregisterHotKey(IntPtr.Zero,EscapeId)?"OK":"Release failed";
@@ -220,7 +207,7 @@ sealed partial class Freeze {
                 if(unchecked((uint)(GetTickCount()-f.Stamp))>350){Stop("Delayed lift - paused");return;}
                 int version=revision;
                 var one=new Stroke(v.Area.Value,()=>reports.Valid(stream) && revision==version && !Stopping){
-                    Selection=new Commit(v,aspect,()=>epoch==0,()=>Stop("Incomplete shortcut - paused"),profile),Status=new("Checking selection")
+                    Selection=new Commit(v,aspect,()=>epoch==0 && keys.Released,()=>Stop("Incomplete shortcut - paused"),profile),Status=new("Checking selection")
                 };
                 stroke=one;
                 controls.Submit(one,0,true);
@@ -241,7 +228,8 @@ sealed partial class Freeze {
         }
     }
     static bool Down(int k)=>GetAsyncKeyState(k)<0;
-    static bool Conflict()=>Down(16)||Down(17)||Down(18)||Down(1)||Down(2)||Down(4)||Down(5)||Down(6);
+    static bool Conflict()=>Down(16)||ChordConflict();
+    static bool ChordConflict()=>Down(17)||Down(18)||Down(1)||Down(2)||Down(4)||Down(5)||Down(6);
     bool Healthy(){
         long t=Environment.TickCount64;
         long ui=t-watch.Last,hook=t-loop;
@@ -250,6 +238,11 @@ sealed partial class Freeze {
         if(fault!=null)Stop(fault);
         else if(controls.Stalled(t))Stop("Device call timed out - paused");
         return ready && Volatile.Read(ref reason)==null;
+    }
+    void CheckEmergency(int vk,bool down,bool ctrl,bool alt){
+        if(!down)return;
+        if(vk==27)Stop(EscapePause);
+        else if(vk==emergency && ctrl && alt)Stop("Emergency stop - paused");
     }
     IntPtr Keyboard(int code,IntPtr w,IntPtr l){
         try{
@@ -263,15 +256,16 @@ sealed partial class Freeze {
                         engine.Cancel();
                     }
                 }
-                if(vk==27 && down)Stop(EscapePause);
-                if(vk==emergency && down && Down(17) && Down(18))Stop("Emergency stop • paused");
+                if(vk==27 || vk==emergency)CheckEmergency(vk,down,Down(17),Down(18));
                 ResetInvalidGesture();
                 if(Recovering){
                     if(keys.Input(vk,down,false,true))return (IntPtr)1;
                     return CallNextHookEx(IntPtr.Zero,code,w,l);
                 }
                 bool was=keys.Armed;int before=keys.Epoch;
-                bool suppress=keys.Route(safety,vk,down,false,down && (profile.Key!=0?vk==profile.Key && (Conflict()||Down(91)||Down(92)):vk==TrialKeys.F23 && (Down(17)||Down(18)||Down(1)||Down(2)||Down(4)||Down(5)||Down(6))),Marshal.ReadInt32(l,12));
+                bool conflict=down && (vk==Profile.RightCtrl ? Conflict()||Down(91)||Down(92) :
+                    vk==TrialKeys.F23 && ChordConflict());
+                bool suppress=keys.Route(safety,vk,down,false,conflict,Marshal.ReadInt32(l,12));
                 if(was && !keys.Armed){
                     if(engine.Active){stroke=null;engine.Cancel();}
                     Interlocked.Exchange(ref duration,Elapsed(pressed,Environment.TickCount64));
@@ -297,14 +291,14 @@ sealed partial class Freeze {
         }catch{Stop("Pointer fault");}
         return CallNextHookEx(IntPtr.Zero,code,w,l);
     }
-    bool Matches()=>profile.Key!=0?!keys.Armed || Down(profile.Key):keys.Matches(Down(91)||Down(92),Down(16));
+    bool Matches()=>!keys.Armed || keys.Matches(Down(Profile.RightCtrl),Down(91)||Down(92),Down(16));
     void Run(){
         IntPtr k=IntPtr.Zero,m=IntPtr.Zero;bool registered=false;
         try{
             PeekMessageW(out _,IntPtr.Zero,0,0,0);
             registered=RegisterHotKey(IntPtr.Zero,EscapeId,0x4003,emergency);
             if(!registered){Stop("Shortcut unavailable • disabled ("+Marshal.GetLastWin32Error()+")");return;}
-            if(Busy(profile.Key)){Stop(BusyAtStart);return;}
+            if(Busy()){Stop(BusyAtStart);return;}
             var module=GetModuleHandleW(IntPtr.Zero);
             k=SetWindowsHookExW(13,keyboard,module,0);
             if(k==IntPtr.Zero){Stop("Keyboard hook unavailable");return;}
