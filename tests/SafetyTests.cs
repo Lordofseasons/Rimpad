@@ -2,6 +2,7 @@ using System;
 
 static class SafetyTests {
     public static void Run(Action<bool,string> check){
+        Freeze.VerifyReportRecovery(check);
         var s=new InputSafety();
         bool Frame(int stamp,ulong down,ulong up,ulong first=0)=>s.Accept(new(s.Generation,stamp,down,up,first));
         check(s.State==Mode.Disabled && !s.Suppress,"disabled by default");

@@ -1,4 +1,9 @@
-# Rimpad 0.7A · Windows 11 preview
+# Preview 7 verification
+
+The Windows x64 build passed 340 local checks, including session event handling, startup cancellation, live trace bounds, theme changes and button focus. Setup verification and the removal fixture passed. Global shortcut registration was denied in the test environment. Follow the [desktop checklist](INSTALL.md#desktop-acceptance-checklist) on each target machine.
+
+## Historical benchmarks from 0.7A
+
 
 25 December 2026 | Phase 7 | Unsigned, framework-dependent x64 build
 
@@ -66,3 +71,4 @@ Quit the previous tray instance. Save open work and launch Rimpad-7A.exe as a st
 Executable SHA-256 for this build only
 
 `6E70FA3A7C4AB521C2A45D43A43309A869C04575E8FBEE35420FD26467F7C26A`
+

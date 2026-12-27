@@ -21,9 +21,65 @@ partial class Probe {
         check(!TrustedStartup(login,false,true,1,"pad",false),"sign-in needs explicit startup consent");
         login.Startup=true;login.Welcomed=false;
         check(!TrustedStartup(login,false,true,1,"pad",false),"no auto-enable before onboarding");
+        check(WaitAtLogin(2500,2500,true,true),"held modifier delays startup");
+        check(WaitAtLogin(5000,100,true,false),"wait for stable pad");
+        check(WaitAtLogin(10000,10000,false,false),"wait for late session services");
+        check(!WaitAtLogin(30000,1000,false,true),"login retry bounded");
+        check(!WaitAtLogin(2000,2000,true,false),"ready login proceeds automatically");
+        string pausePath=Path.Combine(Path.GetTempPath(),"Rimpad-pause-"+Guid.NewGuid().ToString("N"));
+        try{
+            RecordStop(pausePath,Freeze.EscapePause);
+            RecordStop(pausePath,"Paused");
+            RecordStop(pausePath,Freeze.BusyAtStart);
+            check(!File.Exists(pausePath),"ordinary pauses do not block next login");
+            File.WriteAllText(pausePath,"Open Settings and enable manually.");
+            check(!ClearAfterReady(pausePath,true,false) && File.Exists(pausePath),"keep legacy marker until ready");
+            check(ClearAfterReady(pausePath,true,true) && !File.Exists(pausePath),"successful enable restores future logins");
+            RecordStop(pausePath,"Emergency stop - paused");
+            RecordStop(pausePath,Freeze.EscapePause);
+            check(!ClearAfterReady(pausePath,false,true) && File.ReadAllText(pausePath).StartsWith("Emergency"),"emergency stop survives login");
+            RecordStop(pausePath,"Keyboard fault");
+            check(File.ReadAllText(pausePath)=="Keyboard fault","input fault preserves its reason");
+        }finally{File.Delete(pausePath);}
+        startPending=true;
+        StudioTick(false);
+        check(IsVisible && startPending && mode.Text=="Starting" && !padOptions.IsEnabled,"visible settings show startup progress");
+        Toggle();StudioTick(false);
+        check(!startPending && mode.Text=="Paused" && padOptions.IsEnabled,"explicit pause cancels pending startup");
         var hidden=new Probe();
         bool shown=false;hidden.IsVisibleChanged+=(_,_)=>shown|=hidden.IsVisible;
         check(hidden.BeginTraySession() && hidden.hwnd!=IntPtr.Zero && hidden.tray!=null && !shown && !hidden.IsVisible,"hidden window has handle and tray without showing");
+        foreach(int code in new[]{1,5,8,15}){
+            hidden.startPending=true;
+            hidden.SessionNotice(code);
+            check(hidden.startPending && hidden.running,"startup survives "+SessionName(code));
+        }
+        hidden.saved.Startup=hidden.saved.Welcomed=true;
+        hidden.SessionNotice(7);
+        check(!hidden.running && !hidden.startPending && hidden.resumeOnUnlock,"lock releases input during login");
+        hidden.SessionNotice(15);
+        check(!hidden.startPending,"desktop readiness alone cannot unlock");
+        hidden.SessionNotice(8);
+        check(hidden.startPending && !hidden.running && !hidden.resumeOnUnlock,"unlock schedules a fresh device and safety check");
+        hidden.startPending=false;
+        hidden.SessionNotice(8);
+        check(!hidden.startPending,"duplicate unlock cannot override pause");
+        foreach(int code in new[]{2,3,4,6,9,99}){
+            hidden.startPending=true;hidden.SessionNotice(code);hidden.SessionNotice(8);
+            check(!hidden.startPending && !hidden.resumeOnUnlock,"no restart after session interruption "+code);
+        }
+        check(CanResumeLogin(false,true,false,true,null),"unused auto-start can recover from login lock");
+        check(!CanResumeLogin(false,true,true,true,null),"used session stays stopped after lock");
+        check(!CanResumeLogin(false,false,false,true,null),"manual session stays stopped after lock");
+        foreach(string why in new[]{"Paused",Freeze.EscapePause,"Emergency stop","Invalid report","Keyboard fault"})
+            check(!CanResumeLogin(false,true,false,true,why),"unlock respects "+why);
+        var simulated=new Freeze(122,PostCheck,false,new Calibration());
+        hidden.automaticTrial=hidden.trial=simulated;
+        foreach(int code in new[]{5,15,8,1})hidden.SessionNotice(code);
+        check(!simulated.Stopping,"late sign-in events do not stop prepared controls");
+        hidden.SessionNotice(7);hidden.SessionNotice(8);
+        check(simulated.StopReason==LockStop && hidden.startPending,"lock stops old controls before retry");
+        hidden.trial=null;hidden.startPending=false;
         hidden.Quit();
         check(!shown && hidden.tray==null,"hidden quit disposes tray without flashing");
         check(OwnStartup("\"C:\\Apps\\Rimpad.exe\"",@"c:\apps\rimpad.exe"),"installed startup detected");
@@ -48,6 +104,11 @@ partial class Probe {
             }
             hud.Close();
         }
+        foreach(var button in new[]{(System.Windows.Controls.Button)nav.Children[2],save}){
+            button.ApplyTemplate();
+            check(!button.Template.Triggers.OfType<Trigger>().Any(t=>t.Property==UIElement.IsKeyboardFocusedProperty || t.Property==UIElement.IsFocusedProperty),"no persistent click outline on "+button.Content);
+            check(button.Focusable && button.IsTabStop && button.FocusVisualStyle!=null,"keyboard focus cues preserved");
+        }
         check(Icon.Width>=128,"settings icon uses high resolution source");
         check(Icon!=null,"window icon from embedded resource");
         MakeTray();
@@ -55,8 +116,9 @@ partial class Probe {
         DisposeTray();
         check(tray==null && pauseItem==null,"tray resources disposed");
         DrawMap(380,240,Preview.Ready);
-        for(int i=0;i<5;i++){
+        for(int i=0;i<7;i++){
             Switch(i);UpdateLayout();
+            if(i==0){PaintPad(Preview.Ready,null,100);UpdateLayout();}
             check(body.Content!=null && body.ViewportWidth>0,"settings page "+i);
             if(Environment.GetEnvironmentVariable("RIMPAD_RENDER_TEST")=="1"){
                 var bitmap=new RenderTargetBitmap((int)ActualWidth,(int)ActualHeight,96,96,PixelFormats.Pbgra32);
@@ -65,7 +127,38 @@ partial class Probe {
                 using var f=File.Create(Path.Combine(AppContext.BaseDirectory,"screen"+i+".png"));png.Save(f);
             }
         }
-        Switch(0);LoadDraft();LoadDraft();check(!dirty && !practicing,"reset editor and pages");
+        Switch(0);UpdateLayout();PaintPad(Preview.Ready,null,101);UpdateLayout();
+        check(tiles.Count==9 && mapWidth==plot.ActualWidth && mapHeight==plot.ActualHeight,"map covers actual surface");
+        foreach(var tile in tiles.ToArray()){
+            tile.button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            check(picked==tile.zone && slotIndex==tile.slot && !dirty,"inspect without executing "+tile.zone+" "+tile.slot);
+        }
+        SelectZone(Zone.Top,0);
+        var picker=(System.Windows.Controls.WrapPanel)inspector.Children[2];
+        ((System.Windows.Controls.ComboBox)picker.Children[0]).SelectedIndex=(int)Command.Mute;
+        check(dirty && draft.Buttons[0].Kind==Command.Mute && saved.Buttons[0].Kind==Command.Notes,"map edits isolated");
+        LoadDraft();SelectZone(null);
+        Width=700;UpdateLayout();PaintPad(Preview.Ready,null,100);UpdateLayout();
+        check(workbench.Orientation==System.Windows.Controls.Orientation.Vertical && surface.ActualWidth<body.ViewportWidth,"narrow window stacks controls");
+        Width=Math.Min(1170,SystemParameters.WorkArea.Width*.96);UpdateLayout();
+        Track(new Pt(.35,.4),101);Track(new Pt(.45,.68),130);Track(new Pt(.63,.34),170);
+        PaintPad(Preview.Ready,null,180);
+        check(stroke.Points.Count==3 && stroke.Points[1].Y==mapHeight*.68,"live trail follows pad");
+        foreach(bool light in new[]{true,false}){
+            Theme(light);PaintPad(Preview.Ready,null,190);UpdateLayout();
+            check((Ink.Color.R>150)==light && (TextInk.Color.R<150)==light && !dirty,"dynamic theme "+light);
+            if(Environment.GetEnvironmentVariable("RIMPAD_RENDER_TEST")=="1"){
+                var bitmap=new RenderTargetBitmap((int)ActualWidth,(int)ActualHeight,96,96,PixelFormats.Pbgra32);
+                bitmap.Render((Visual)Content);
+                var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bitmap));
+                using var f=File.Create(Path.Combine(AppContext.BaseDirectory,"pad"+light+".png"));png.Save(f);
+            }
+        }
+        for(int i=0;i<750;i++)Track(new Pt(.3+i*.0002,.5),200+i);
+        check(trail.Count<=512,"live trail stays bounded");
+        PaintPad(Preview.Ready,null,2000);check(stroke.Points.Count==0 && !penDown,"idle erases trail");
+        Track(new Pt(.5,.5),2001);Switch(1);check(trail.Count==0,"navigation clears preview");
+        SyncTheme();Switch(0);LoadDraft();LoadDraft();check(!dirty && !practicing,"reset editor and pages");
         draft.Edge=.2;Change();StudioTick(false);check(!toggle.IsEnabled && saved.Edge==.12,"unsaved settings isolated");LoadDraft();
         var custom=new Pattern("Angle",true,new(Command.Mute),new());
         practiceStart=Environment.TickCount64;practiceAspect=1.55;

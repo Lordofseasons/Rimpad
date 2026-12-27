@@ -4,7 +4,7 @@ using System.Reflection;
 using System.Diagnostics;
 using System.Windows.Forms;
 
-[assembly: AssemblyVersion("0.8.0.2")]
+[assembly: AssemblyVersion("0.8.0.7")]
 [assembly: AssemblyTitle("Rimpad")]
 [assembly: AssemblyDescription("Rimpad touchpad controls")]
 [assembly: AssemblyProduct("Rimpad")]
@@ -29,4 +29,3 @@ class Launcher {
   finally {try {foreach(string n in new[]{"System.CodeDom.dll","System.Management.dll","RimpadNative.dll","RimpadProbe.dll","RimpadProbe.runtimeconfig.json"}) File.Delete(Path.Combine(folder,n)); Directory.Delete(folder);}catch(IOException){}catch(UnauthorizedAccessException){}}
  }
 }
-

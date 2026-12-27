@@ -30,7 +30,7 @@ sealed class Indicator:Window {
     readonly Brush ink,accent,contrast;
     static TextBlock Glyph()=>new(){FontFamily=new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),FontSize=16,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
     static Brush Paint(string hex)=>new SolidColorBrush((Color)ColorConverter.ConvertFromString("#"+hex));
-    static bool Light(){
+    internal static bool Light(){
         try{return Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","AppsUseLightTheme",0) is int n && n!=0;}
         catch{return false;}
     }
@@ -160,4 +160,3 @@ sealed class Indicator:Window {
         Opacity=Math.Clamp((1200-age)/200.0,0,1);
     }
 }
-

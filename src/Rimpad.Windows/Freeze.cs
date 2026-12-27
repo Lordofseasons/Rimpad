@@ -58,6 +58,11 @@ sealed class TrialKeys {
         }
         return false;
     }
+    public void CancelForRecovery(){
+        // Preserve ownership of the original key-up and block auto-repeat.
+        Armed=Bypass=false;
+        disqualified=held || modifiers!=0;
+    }
     public bool Matches(bool win,bool shift)=>!Armed || win && shift;
     public bool Route(InputSafety safety,int vk,bool down,bool injected,bool conflict,int stamp){
         bool was=Armed;
@@ -95,7 +100,7 @@ sealed class TrialWatch {
         return ui>500?"Window delayed":null;
     }
 }
-sealed class Freeze {
+sealed partial class Freeze {
     [StructLayout(LayoutKind.Sequential)] struct Point {public int X,Y;}
     [StructLayout(LayoutKind.Sequential)] struct Msg {public IntPtr hwnd;public uint id;public UIntPtr w;public IntPtr l;public uint time;public Point pt;public uint extra;}
     delegate IntPtr Callback(int code,IntPtr w,IntPtr l);
@@ -121,6 +126,19 @@ sealed class Freeze {
     Point anchor;
     volatile int epoch;
     readonly FrameQueue frames=new();
+    readonly ReportGuard reports=new();
+    public bool Recovering=>reports.Waiting;
+    public void RejectReport(){
+        if(!Stopping && !done)reports.Reject();
+    }
+    void ResetInvalidGesture(){
+        if(!reports.ResetNeeded())return;
+        revision++;stroke=null;engine.Cancel();
+        keys.CancelForRecovery();
+        if(epoch!=0)Interlocked.Exchange(ref duration,Elapsed(pressed,Environment.TickCount64));
+        epoch=0;
+        safety.Disable();safety.Enable(true);
+    }
     readonly InputSafety safety=new();
     readonly bool clearAtStart;
     volatile bool ready,done;
@@ -142,7 +160,7 @@ sealed class Freeze {
             return stroke?.Status;
         }
     }
-    public int Activation=>epoch;
+    public int Activation=>Recovering?0:epoch;
     public (int X,int Y) Cursor=>(anchor.X,anchor.Y);
     public bool Stopping=>Volatile.Read(ref reason)!=null;
     public Preview View=>engine.View;
@@ -155,9 +173,16 @@ sealed class Freeze {
         emergency=hotkey;keyboard=Keyboard;mouse=Mouse;
         thread=new Thread(Run){IsBackground=true,Name="Rimpad input safety"};
     }
+    internal bool HasActivated=>keys.Epoch!=0;
     public bool Done=>done;
-    internal bool RequiresManual=>done && reason!=null && reason!="Stopped" && reason!="Paused" &&
-        reason!="Session ending" && !reason.StartsWith("Session changed") && reason!="Devices changed";
+    internal const string EscapePause="Esc - paused for this session";
+    internal bool Ready=>ready && !Stopping && !done;
+    internal string StopReason=>Volatile.Read(ref reason);
+    internal static bool PersistStop(string why)=>why!=null && why!="Stopped" && why!="Paused" &&
+        why!=EscapePause && why!="Session ending" && !why.StartsWith("Session changed") &&
+        why!="Devices changed" && why!=BusyAtStart;
+    internal const string BusyAtStart="Release modifiers and mouse buttons, then retry";
+    internal static bool Busy(int key)=>Down(91)||Down(92)||Down(TrialKeys.F23)||Conflict() || key!=0 && Down(key);
     internal static string CheckShortcut(uint code){
         if(!RegisterHotKey(IntPtr.Zero,EscapeId,0x4003,code))return Win.Error().ToString();
         return UnregisterHotKey(IntPtr.Zero,EscapeId)?"OK":"Release failed";
@@ -168,20 +193,25 @@ sealed class Freeze {
     int activeFrames;
     public void Frame(System.Collections.Generic.List<Finger> contacts,int stamp){
         if(Volatile.Read(ref reason)!=null)return;
+        int stream=reports.Stream;
         if(!ContactEvent.From(safety.Generation,stamp,contacts,out var frame)){Stop("Invalid contact");return;}
+        frame=frame with {Stream=stream};
         if(!frames.Push(frame))Stop("Queue full • paused");
     }
     void Drain(){
         for(int i=0;i<FrameQueue.Limit && frames.Pop(out var f);i++){
             if(Volatile.Read(ref reason)!=null)return;
+            ResetInvalidGesture();
+            if(reports.ConsumeRecovery(f))continue;
+            int stream=f.Stream;
             ulong prior=safety.Primary;
-            if(!safety.Accept(f)){Stop("Contact continuity lost • paused");return;}
+            if(!safety.Accept(f)){Stop("Contact continuity lost - paused");return;}
             engine.Consume(safety,prior,f);
             if(prior==0 && safety.Primary!=0){
                 revision++;
                 int token=epoch;
                 Stroke created=null;
-                created=engine.Active && engine.Live?new Stroke(engine.View.Area.Value,()=>epoch==token && token!=0 && !Stopping && stroke==created):null;
+                created=engine.Active && engine.Live?new Stroke(engine.View.Area.Value,()=>reports.Valid(stream) && epoch==token && token!=0 && !Stopping && stroke==created):null;
                 stroke=created;
             }
             if(prior!=0 && safety.Primary==0 && engine.View.Finished && engine.View.Area is Zone.Top or Zone.Middle){
@@ -189,7 +219,7 @@ sealed class Freeze {
                 if(v.Area==Zone.Top && v.Button<0 || v.Area==Zone.Middle && v.Path==null)continue;
                 if(unchecked((uint)(GetTickCount()-f.Stamp))>350){Stop("Delayed lift - paused");return;}
                 int version=revision;
-                var one=new Stroke(v.Area.Value,()=>revision==version && !Stopping){
+                var one=new Stroke(v.Area.Value,()=>reports.Valid(stream) && revision==version && !Stopping){
                     Selection=new Commit(v,aspect,()=>epoch==0,()=>Stop("Incomplete shortcut - paused"),profile),Status=new("Checking selection")
                 };
                 stroke=one;
@@ -205,7 +235,7 @@ sealed class Freeze {
     internal static long Elapsed(long start,long end)=>Math.Max(0,end-start);
     public string Status{
         get{
-            string state=Volatile.Read(ref reason)??(!ready?"Preparing":epoch!=0?"Key held":"Ready");
+            string state=Volatile.Read(ref reason)??(!ready?"Preparing":Recovering?"Lift all fingers and release the activation key":epoch!=0?"Key held":"Ready");
             long ms=epoch==0?Interlocked.Read(ref duration):Math.Max(0,Environment.TickCount64-Interlocked.Read(ref pressed));
             return $"{state}   |   {safety.State}   •   Holds {keys.Epoch}   •   {ms} ms   •   Blocked {blocked}\nStarted {safety.Started}     Lifted {safety.Completed}     Cancelled {safety.Cancelled}     Bypasses {passes}     Frames {activeFrames}\nPeak gaps    Window {peakUi} ms    Hook {peakHook} ms"+(safety.Suppress && safety.Waiting?"     Lift all fingers":"");
         }
@@ -233,8 +263,13 @@ sealed class Freeze {
                         engine.Cancel();
                     }
                 }
-                if(vk==27 && down)Stop("Esc • paused");
+                if(vk==27 && down)Stop(EscapePause);
                 if(vk==emergency && down && Down(17) && Down(18))Stop("Emergency stop • paused");
+                ResetInvalidGesture();
+                if(Recovering){
+                    if(keys.Input(vk,down,false,true))return (IntPtr)1;
+                    return CallNextHookEx(IntPtr.Zero,code,w,l);
+                }
                 bool was=keys.Armed;int before=keys.Epoch;
                 bool suppress=keys.Route(safety,vk,down,false,down && (profile.Key!=0?vk==profile.Key && (Conflict()||Down(91)||Down(92)):vk==TrialKeys.F23 && (Down(17)||Down(18)||Down(1)||Down(2)||Down(4)||Down(5)||Down(6))),Marshal.ReadInt32(l,12));
                 if(was && !keys.Armed){
@@ -256,7 +291,7 @@ sealed class Freeze {
     }
     IntPtr Mouse(int code,IntPtr w,IntPtr l){
         try{
-            if(code==0 && Healthy() && keys.Armed && safety.Suppress && (Marshal.ReadInt32(l,12)&1)==0 && Marshal.ReadIntPtr(l,24)!=(IntPtr)Tag){
+            if(code==0 && Healthy() && !Recovering && keys.Armed && safety.Suppress && (Marshal.ReadInt32(l,12)&1)==0 && Marshal.ReadIntPtr(l,24)!=(IntPtr)Tag){
                 blocked++;return (IntPtr)1;
             }
         }catch{Stop("Pointer fault");}
@@ -269,7 +304,7 @@ sealed class Freeze {
             PeekMessageW(out _,IntPtr.Zero,0,0,0);
             registered=RegisterHotKey(IntPtr.Zero,EscapeId,0x4003,emergency);
             if(!registered){Stop("Shortcut unavailable • disabled ("+Marshal.GetLastWin32Error()+")");return;}
-            if(Down(91)||Down(92)||Down(TrialKeys.F23)||Conflict() || profile.Key!=0 && Down(profile.Key)){Stop("Release modifiers and mouse buttons, then retry");return;}
+            if(Busy(profile.Key)){Stop(BusyAtStart);return;}
             var module=GetModuleHandleW(IntPtr.Zero);
             k=SetWindowsHookExW(13,keyboard,module,0);
             if(k==IntPtr.Zero){Stop("Keyboard hook unavailable");return;}
@@ -286,14 +321,16 @@ sealed class Freeze {
                     DispatchMessageW(ref msg);
                 }
                 if(!Healthy())break;
+                ResetInvalidGesture();
                 Drain();
+                ResetInvalidGesture();
                 if(!Healthy())break;
                 if(!Matches()){
                     if(mismatch==0)mismatch=loop;
                     else if(loop-mismatch>100)Stop("Activation key lost • paused");
                 }else{
                     mismatch=0;
-                    if(keys.Armed && (!GetCursorPos(out var pos)||pos.X!=anchor.X||pos.Y!=anchor.Y)){
+                    if(!Recovering && keys.Armed && (!GetCursorPos(out var pos)||pos.X!=anchor.X||pos.Y!=anchor.Y)){
                         Stop("Cursor moved • freeze failed");break;
                     }
                 }

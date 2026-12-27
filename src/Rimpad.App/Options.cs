@@ -40,40 +40,14 @@ partial class Probe {
         var s=new Slider{Minimum=lo,Maximum=hi,TickFrequency=step,IsSnapToTickEnabled=true,Value=initial,Width=180,Margin=new Thickness(14,6,15,0)};
         void ShowValue()=>value.Text=s.Value.ToString(format);
         s.ValueChanged+=(_,_)=>{ShowValue();update(s.Value);Change();};ShowValue();
-        return Row(Label(name,14,System.Windows.Media.Brushes.White),s,value);
-    }
-    StackPanel zoneList=new();
-    void PadSettings(){
-        if(padPage.Children.Count==0){
-            padPage.Children.Add(Header("Your touchpad",28));
-            padPage.Children.Add(Label("Left adjusts brightness. Right adjusts volume. Slide along the bottom to seek. Pause before editing.",14,Quiet));
-            padPage.Children.Add(surface);surface.Child=plot;padPage.Children.Add(result);
-            padPage.Children.Add(padOptions);
-            edge.TickFrequency=.01;edge.IsSnapToTickEnabled=true;
-            padOptions.Children.Add(Box(Header("Zones",17),Row(edgeLabel,edge),zoneList));
-            padOptions.Children.Add(Box(Header("Top row   /   left to right",17),bindings));
-            padOptions.Children.Add(Box(Header("Calibration",17),Row(aspect,ratio),calibrationOptions));
-        }
-        zoneList.Children.Clear();bindings.Children.Clear();calibrationOptions.Children.Clear();
-        var zones=new WrapPanel();
-        foreach(Zone z in Enum.GetValues<Zone>()){
-            int bit=1<<(int)z;
-            zones.Children.Add(Check(z.ToString(),(draft.Disabled&bit)==0,on=>{draft.Disabled=on?draft.Disabled&~bit:draft.Disabled|bit;Change();}));
-        }
-        zoneList.Children.Add(zones);
-        calibrationOptions.Children.Add(Check("Use device aspect ratio",draft.Automatic,on=>{draft.Automatic=on;manual=!on;Resize();Change();}));
-        calibrationOptions.Children.Add(Range("Volume and brightness sensitivity",.5,2,.05,draft.Sensitivity,x=>draft.Sensitivity=x,"P0"));
-        for(int i=0;i<5;i++){
-            int slot=i;
-            bindings.Children.Add(Row(Label($"  0{i+1}      ",15,Mint),Picker(draft.Buttons[i],b=>draft.Buttons[slot]=b)));
-        }
+        return Row(Label(name,14,TextInk),s,value);
     }
     readonly StackPanel calibrationOptions=new(),keyOptions=new();
     void GeneralSettings(){
         if(generalPage.Children.Count==0){
-            generalPage.Children.Add(Header("General",28));generalPage.Children.Add(Guide());
+            generalPage.Children.Add(Header("Settings",28));generalPage.Children.Add(Guide());
             generalPage.Children.Add(Box(Header("Emergency pause",17),emergency));
-            generalPage.Children.Add(keyOptions);
+            generalPage.Children.Add(keyOptions);generalPage.Children.Add(Box(Header("Calibration",17),Row(aspect,ratio),calibrationOptions));
         }
         keyOptions.Children.Clear();
         capture=ActionButton(KeyName(draft.Key)+"  •  Change",()=>{
