@@ -32,8 +32,13 @@ class Tests {
             pad.Parse(Make(true,true),10);
             Check(pad.State.Multi==1 && pad.State.Current[0]==new Finger(4,.5,1,true) && pad.State.Current[1]==new Finger(5,1,1,true),"synthetic dual touch using local descriptor "+pad.LastError);
             pad.Parse(Make(false,true),20);Check(pad.State.Lifts==2,"synthetic lift");
-            pad.Parse(Make(true,false),30);Check(pad.Errors==1 && pad.State.Current.Count==0,"confidence rejection");
-            pad.Parse(new byte[29],40);Check(pad.Errors==2,"wrong report size");
+            for(int j=0;j<80;j++)pad.Parse(Make(true,false),30+j);
+            Check(pad.Errors==0 && pad.Filtered==80 && pad.WaitingForLift && pad.State.Current.Count==0,"80 low-confidence reports filtered without a fault");
+            pad.Parse(Make(true,true),120);
+            Check(pad.WaitingForLift && pad.State.Total==3,"valid down alone does not clear palm rejection");
+            pad.Parse(Make(false,true),130);
+            Check(!pad.WaitingForLift && pad.State.Lifts==4 && pad.Errors==0,"confirmed clean lift clears palm rejection");
+            pad.Parse(new byte[29],140);Check(pad.Errors==1,"wrong report size");
             return;
         }
         Console.WriteLine("SKIP device-specific synthetic fixtures");
