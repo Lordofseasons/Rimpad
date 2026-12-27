@@ -31,7 +31,10 @@ sealed class Profile {
     public int Disabled{get;set;}
     public double Sensitivity{get;set;}=1;
     public int Seek{get;set;}=5;
-    public int Key{get;set;}=0;
+    // Old profiles included a key preference. Accept it on read, omit it on save.
+    [System.Text.Json.Serialization.JsonPropertyName("key")]
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? LegacyKey{get=>null;set{}}
     public int Emergency{get;set;}=122;
     public bool Startup{get;set;}
     public string StartupPad{get;set;}="";
@@ -39,11 +42,11 @@ sealed class Profile {
     public Binding[] Buttons{get;set;}=new Binding[]{new(Command.Notes),new(Command.Screenshot),new(Command.Desktop),new(Command.Playback),new(Command.Mute)};
     public List<Pattern> Gestures{get;set;}=new(){
         new("Circle",true,new(Command.TaskView),new()),new("Tick",true,new(Command.Screenshot),new()),new("Z",false,new(Command.Notes),new())};
-    public static bool Allowed(int k)=>k==0 || k is >=117 and <=119 or >=124 and <=133 or 135;
+    public const int RightCtrl=0xA3;
     public Calibration Config(double aspect)=>new(aspect,Edge,Disabled:Disabled,Gain:Sensitivity,Step:Seek);
     public void Validate(){
         Config(Aspect).Validate();
-        if(Version!=1 || !Allowed(Key) || Emergency is not (121 or 122) || Buttons?.Length!=5 || Gestures==null || Gestures.Count is <3 or >15)
+        if(Version!=1 || Emergency is not (121 or 122) || Buttons?.Length!=5 || Gestures==null || Gestures.Count is <3 or >15)
             throw new InvalidDataException("Invalid setting or shortcut");
         foreach(var b in Buttons)(b??throw new InvalidDataException()).Validate();
         var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase){"Unknown"};
