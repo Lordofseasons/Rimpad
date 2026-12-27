@@ -4,7 +4,7 @@ using System.Reflection;
 using System.Diagnostics;
 using System.Windows.Forms;
 
-[assembly: AssemblyVersion("0.8.0.7")]
+[assembly: AssemblyVersion("0.8.0.12")]
 [assembly: AssemblyTitle("Rimpad")]
 [assembly: AssemblyDescription("Rimpad touchpad controls")]
 [assembly: AssemblyProduct("Rimpad")]

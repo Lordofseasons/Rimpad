@@ -2,9 +2,9 @@
 
 # Rimpad
 
-Hold a key and slide along your touchpad to change volume, adjust brightness or skip through a video. Tap the top strip for shortcuts, or draw a gesture in the center. Release the key to use your pointer again.
+Hold **Right Ctrl** (on some newer laptops, the Copilot key mapped to Right Control in Windows) and slide along your touchpad to change volume, adjust brightness or skip through a video. Tap the top strip for shortcuts, or draw a gesture in the center. Release the key to use your pointer again.
 
-**[Download Preview 7 for Windows 11 x64](https://github.com/Lordofseasons/Rimpad/releases/tag/v0.8.0-preview.7)** · [Installation](#install-and-try-it) · [Controls](#default-controls) · [Report a problem](https://github.com/Lordofseasons/Rimpad/issues)
+**[Download Rimpad for Windows 11 x64](https://github.com/Lordofseasons/Rimpad/releases/latest)** · [Installation](#install-and-try-it) · [Controls](#default-controls) · [Report a problem](https://github.com/Lordofseasons/Rimpad/issues)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/pad.png">
@@ -12,20 +12,22 @@ Hold a key and slide along your touchpad to change volume, adjust brightness or 
   <img src="docs/images/pad.png" width="100%" alt="Rimpad Touchpad page with five shortcuts, brightness and volume edges, a seek strip and a check mark drawn in the center">
 </picture>
 
-*Preview 7 showing a sample gesture. The live trace clears after a short pause. [Dark view](docs/images/pad.png) · [Light view](docs/images/pad-light.png)*
+*Preview 12 showing a sample gesture. The live trace clears after a short pause. [Dark view](docs/images/pad.png) · [Light view](docs/images/pad-light.png)*
 
 ## Install and try it
 
 You need Windows 11 x64 and a compatible Windows Precision Touchpad. The per-user installer includes .NET 10 Desktop.
 
 1. **Upgrading?** Quit Rimpad from the tray and uninstall the old version in **Settings → Apps → Installed apps**. Your settings and gesture examples are retained. Disable startup in any portable copy before switching.
-2. Download **Rimpad-0.8.0-preview.7-win-x64-Setup.exe** and **SHA256SUMS.txt** from [release assets](https://github.com/Lordofseasons/Rimpad/releases/tag/v0.8.0-preview.7). The installer is unsigned. [Check the checksum](docs/INSTALL.md#verify-the-download) and keep Windows security protections enabled.
-3. Run Setup and open Rimpad from Start. Manual launches start paused. Pick an activation key in **Settings** and select **Apply**. For Copilot, set the Windows Copilot key action to **Right control**.
+2. Use **Rimpad-0.8.0-preview.12-win-x64-Setup.exe** with the matching **SHA256SUMS.txt**. Earlier releases use different controls. The installer is unsigned. [Check the checksum](docs/INSTALL.md#verify-the-download) and keep Windows security protections enabled.
+3. Run Setup and open Rimpad from Start. Review Settings and select **Apply** on first launch. Manual launches start paused.
 4. Slide one finger on the touchpad and lift it. Turn on the switch in the top right.
-5. Hold the activation key **before** touching the pad. Slide up the right edge to raise the volume, lift your finger, then release the key.
+5. Hold **Right Ctrl** or your mapped key **before** touching the pad. Slide up the right edge to raise the volume, lift your finger, then release the key.
 
 > [!IMPORTANT]
 > While you hold the key, Rimpad blocks physical mouse movement, clicks and scrolling, including external mice. There is no hold timeout. Release the key to restore pointer control. **Esc** pauses for the session. **Ctrl+Alt+F11** is the default emergency stop and requires manual reactivation. Test both. Some Windows gestures can still trigger.
+
+**Both inputs work automatically.** Use physical Right Ctrl or the dedicated key mapped to Right Control in Windows. Rimpad recognizes its Win+Shift+F23 sequence without a separate setting. Previous key choices are ignored. Pressing another key cancels the gesture and passes the keyboard shortcut through. Use Left Ctrl for Ctrl+click.
 
 ## Default controls
 
@@ -43,7 +45,7 @@ You need Windows 11 x64 and a compatible Windows Precision Touchpad. The per-use
   <img src="docs/images/brightness.png" width="232" alt="Brightness popup at 100 percent">
 </p>
 
-Desktop, Task View and keyboard shortcuts wait for key release. Each center drawing has an eight-second limit. You can make several gestures in one hold.
+Lift your finger and release the key to run a tap or drawing action. Each center drawing has an eight-second limit.
 
 ## Customize your touchpad
 
@@ -56,7 +58,7 @@ Select a zone on **Touchpad** to inspect it. Pause to edit, then choose **Apply*
 <details>
 <summary>View the gesture editor</summary>
 
-<img src="docs/images/gestures.png" width="100%" alt="Gesture practice, recording and action assignment in Preview 7">
+<img src="docs/images/gestures.png" width="100%" alt="Gesture practice, recording and action assignment in Preview 12">
 
 </details>
 
@@ -67,6 +69,12 @@ While paused, slide one finger and lift it. In **Settings**, select **Start with
 At sign-in, Rimpad starts in the tray and checks that the saved touchpad is connected. Opening Settings during startup no longer cancels activation. Double-click the tray icon to reopen the window. Closing it keeps Rimpad running. Choose **Quit** in the tray menu to exit.
 
 If Rimpad stays paused, open **Diagnostics** and check the last session event and stop reason. A different touchpad, an emergency stop or a failed safety check can require manual activation. After a low-confidence touch, release the key, lift all fingers and make one normal slide and lift before trying again.
+
+After sleep or lock, Rimpad checks the original touchpad and session before resuming a previously enabled session. A manual pause, emergency stop, or input fault keeps gestures off on wake. Release held keys and start a fresh gesture.
+
+## Optional release check
+
+In **Diagnostics**, choose **Start 48 h check**. It continues across app restarts until the deadline. **Open reports** shows local CSV files with timestamps, run IDs, uptime, session changes, window visibility, resource use and lift counts. No key values or touch coordinates are recorded. Stop early with **Stop check**. The files remain in `%AppData%\Rimpad\Checks` until you delete them. See the [test checklist](docs/RELEASE-CHECKS.md).
 
 ## Privacy and compatibility
 

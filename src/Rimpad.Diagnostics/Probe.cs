@@ -37,8 +37,8 @@ partial class Probe:Window {
     void Toggle(){
         if(startPending){startPending=resumeOnUnlock=false;message.Text="Startup paused";return;}
         if(trial!=null && !trial.Done){trial.Stop();return;}
-        if(!running || !eligible || pads.Count!=1 || !watching)return;
-        if(practicing || capturing || dirty || store.Locked || recording)return;
+        if(sessionLocked || suspended || !running || !eligible || pads.Count!=1 || !watching)return;
+        if(practicing || dirty || store.Locked || recording)return;
         startPending=false;
         StartControls(true);
     }
@@ -59,7 +59,7 @@ partial class Probe:Window {
         BuildStudio();
         SourceInitialized+=(_,_)=>SyncTheme();
         SourceInitialized+=(_,_)=>{hwnd=new WindowInteropHelper(this).Handle;HwndSource.FromHwnd(hwnd).AddHook(Message);watching=WTSRegisterSessionNotification(hwnd,0);};
-        Closing+=(_,e)=>{if(tray!=null && !quitting){e.Cancel=true;EndPractice();EndRecording();capturing=false;capture.Content=KeyName(draft.Key)+"  •  Change";ResetTrail();Hide();return;}timer.Stop();DisposeTray();Stop();ObserveStop();indicator?.Close();Clear();if(watching)WTSUnRegisterSessionNotification(hwnd);};
+        Closing+=(_,e)=>{if(tray!=null && !quitting){e.Cancel=true;EndPractice();EndRecording();ResetTrail();Hide();return;}CheckEvent("exit");timer.Stop();DisposeTray();Stop();ObserveStop();indicator?.Close();Clear();if(watching)WTSUnRegisterSessionNotification(hwnd);checkRun?.Flush();};
         timer.Tick+=(_,_)=>Tick();timer.Start();Tick();
     }
     void Resize(){
@@ -100,7 +100,7 @@ partial class Probe:Window {
     void EndRecording(){recording=false;record.Content="Record 10 s";}
     void Clear(){EndRecording();sample.Clear();bytes=0;}
     void Replay(){
-        var lines=new List<string>{"Simulation with Copilot held throughout • last six results per device"};
+        var lines=new List<string>{"Simulation with activation held throughout • last six results per device"};
         foreach(var group in sample.GroupBy(a=>a.pad)){
             var copy=new Pad(group.Key.Descriptor,"Replay");
             var simulation=new PadReplay(new Calibration(aspectValue,edge.Value));
@@ -120,8 +120,7 @@ partial class Probe:Window {
             if(msg==26 || msg==0x31A || msg==0x15)Dispatcher.InvokeAsync(SyncTheme,DispatcherPriority.Background);
             if(msg==0x2b1)SessionNotice(w.ToInt64());
             if(msg==0x218 && w.ToInt64() is 4 or 6 or 7 or 18){
-                sessionEvent="Power event "+w.ToInt64();
-                StopSession("Session changed - "+sessionEvent);
+                PowerNotice(w.ToInt64());
             }
             if(msg==0x11){resumeOnUnlock=startPending=false;trial?.Stop("Session ending");}
             if(running && msg==0xfe){EndPractice();Scan();}
@@ -163,7 +162,7 @@ partial class Probe:Window {
     public string Evidence=>summary+"\n"+status.Text+"\n"+stats.Text+"\n"+info.Text+"\nSession notifications: "+watching;
     void Tick(){
         
-        SignInTick();
+        SignInTick();CheckTick();
         bool testing=trial!=null && !trial.Done;
         StudioTick(testing);
         long t=Environment.TickCount64;
@@ -196,7 +195,7 @@ partial class Probe:Window {
         if(!first){if(ShouldRestore(args))signal.Set();return 0;}
         var app=new Application{ShutdownMode=ShutdownMode.OnMainWindowClose};var win=new Probe(true);
         var watch=ThreadPool.RegisterWaitForSingleObject(signal,(_,_)=>win.Dispatcher.InvokeAsync(()=>{win.Restore();}),null,-1,false);
-        app.MainWindow=win;
+        app.MainWindow=win;win.CheckEvent(background?"sign-in":"manual-launch");
         if(background){
             if(!win.BeginTraySession()){watch.Unregister(null);win.Quit();return 2;}
         }else win.Show();

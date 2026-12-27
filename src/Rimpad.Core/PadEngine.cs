@@ -24,7 +24,7 @@ sealed class SeekDistance {
     }
 }
 record Preview(Zone? Area,string Text,int Button=-1,Pt[] Path=null,bool Finished=false){
-    public static readonly Preview Ready=new(null,"Hold Copilot, then touch any zone");
+    public static readonly Preview Ready=new(null,"Hold Right Ctrl, then touch any zone");
     public static readonly Preview Cancelled=new(null,"Cancelled • no action");
 }
 sealed class PadEngine {

@@ -7,12 +7,12 @@ using System.Windows.Forms;
 using System.Threading;
 using System.Diagnostics;
 using Microsoft.Win32;
-[assembly:AssemblyVersion("0.8.0.7")]
+[assembly:AssemblyVersion("0.8.0.12")]
 [assembly:System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly:AssemblyProduct("Rimpad")]
 [assembly:AssemblyCompany("Lordofseasons")]
 partial class Setup {
- const string Name="Rimpad", Version="0.8.0-preview.7";
+ const string Name="Rimpad", Version="0.8.0-preview.12";
  const string Reg=@"Software\Microsoft\Windows\CurrentVersion\Uninstall\Rimpad";
  const string Run=@"Software\Microsoft\Windows\CurrentVersion\Run";
  static string root,link;

@@ -98,11 +98,10 @@ sealed class ControlLoop {
         if(command==Command.None){
             s.Status=new(desc);return;
         }
-        bool shortcut=command is Command.Desktop or Command.TaskView or Command.Chord;
         string name=command switch{Command.TaskView=>"Circle → Task View",Command.Playback=>"Play / pause",
             Command.Screenshot when s.Area==Zone.Middle=>"Tick → Screenshot",_=>command.ToString()};
         if(selection.Options!=null)name=binding.Label();
-        if(shortcut){
+        {
             s.Status=new("Release key for "+(command==Command.Desktop?"Desktop":name));
             while(!selection.Released()){
                 if(!Current())return;
@@ -110,8 +109,8 @@ sealed class ControlLoop {
                 Thread.Sleep(8);
             }
         }
-        long start=shortcut?Environment.TickCount64:d.Time;
-        bool ValidNow()=>Current() && Environment.TickCount64-start<1100 && (!shortcut || selection.Released());
+        long start=Environment.TickCount64;
+        bool ValidNow()=>Current() && Environment.TickCount64-start<1100 && selection.Released();
         if(!ValidNow())return;
         using var action=new Cleanup(factory(),this);
         s.Status=new(name+"…");

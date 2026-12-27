@@ -22,7 +22,7 @@ To rerun installer verification without editing the production registry, use the
 
 ```powershell
 $env:TEMP=$env:TMP="$PWD\work"
-$test = Start-Process .\outputs\Rimpad-0.8.0-preview.7-win-x64-Setup.exe -ArgumentList '--verify' -Wait -PassThru
+$test = Start-Process .\outputs\Rimpad-0.8.0-preview.12-win-x64-Setup.exe -ArgumentList '--verify' -Wait -PassThru
 $test.ExitCode
 ```
 
@@ -41,7 +41,7 @@ Both measure idle CPU, exercise generated input and sample WPF layout latency. T
 
 ## Verification scope
 
-The 0.8.0-preview.7 source snapshot passed 340 automated checks on the development machine. Some HID fixtures depend on a matching device descriptor. Read-only device probes and emergency key registration can report unavailable or access denied independently of test results. Automated checks do not establish compatibility with every touchpad.
+The 0.8.0-preview.12 source snapshot passed 725 automated checks on the development machine. Some HID fixtures depend on a matching device descriptor. Read-only device probes and emergency key registration can report unavailable or access denied independently of test results. Automated checks do not establish compatibility with every touchpad.
 
 Before relying on a new device, verify pointer recovery on release, Esc and the emergency shortcut. Check brightness, volume, media, gestures, tray behavior, restart and monitor scaling. Use low volume and save work first. Avoid publishing test logs or diagnostic captures with personal details.
 

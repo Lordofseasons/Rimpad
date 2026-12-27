@@ -1,3 +1,13 @@
+# Preview 12 session recovery
+
+Save the active pad identity in memory at enable. Stop input on suspend or lock. An interactive wake or unlock may request fresh checks on that same pad. A background wake alone never grants activation. Pending sign-in still requires saved startup consent. An in-session manual enable does not grant future sign-in consent. Reject changed devices, missing session monitoring, unresolved faults, held keys, or another interruption.
+
+Diagnostics can opt into a time-limited local report. A run ID changes when the process starts. Session state and resource samples cannot establish that the pointer moved or that a user was present.
+
+# Preview 11 activation
+
+Physical Right Ctrl and Win+Shift+F23 share one activation action. Right Ctrl passes through. Rimpad consumes F23 only for an accepted sequence and waits for all modifiers to lift before dispatching shortcuts. Old profiles load without applying their key preference. Saving drops the obsolete field. Injected input is ignored.
+
 # Preview 7 startup and UI
 
 Opening Settings and late desktop-ready events preserve a pending sign-in. Locking releases input. Unlock can retry an unused automatic start after the device and safety checks pass. The app keeps explicit pauses and emergency stops. The Touchpad map shares zone geometry with the gesture engine. Preview strokes are bounded to 512 samples and cleared after inactivity.
